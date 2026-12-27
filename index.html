@@ -8,7 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
 <style>
 :root{--bg:#f4f5f8;--card:#fff;--fg:#17181c;--sub:#6b6f7a;--line:#d9dbe2;--accent:#4f46e5}
-@media(prefers-color-scheme:dark){:root{--bg:#101014;--card:#1c1c22;--fg:#f2f2f5;--sub:#9a9ca8;--line:#34343e;--accent:#6366f1}}
+:root{color-scheme:light}
+:root[data-theme=dark]{--bg:#101014;--card:#1c1c22;--fg:#f2f2f5;--sub:#9a9ca8;--line:#34343e;--accent:#6366f1;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,sans-serif;-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
@@ -123,6 +124,43 @@ textarea.fold{white-space:nowrap;min-height:0;height:44px!important;overflow:hid
  #ext{left:0;right:50%}
  #gallery #grid{grid-template-columns:repeat(4,1fr)}
 }
+/* 버튼 두 개 같은 크기 */
+#i2iRow button{flex:1 1 0;width:0;margin:0;height:48px;font-size:15px;white-space:nowrap;padding:0 4px}
+/* 출력 이미지 접기 */
+#lastFold{width:100%;margin-bottom:8px;font-size:13px;padding:7px}
+#last[hidden]+#lastFold{display:none}
+body.nolast #last{display:none}
+/* 큐 */
+#queue{margin-top:8px}
+.qrow{display:flex;gap:8px;align-items:center;margin-top:6px}
+.qrow span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px}
+.qrow button{padding:4px 10px}
+#qList{max-height:160px;overflow-y:auto}
+@media (orientation:landscape) and (min-width:900px) and (min-height:600px){
+ #lastFold{position:fixed;left:calc(50% + 12px);width:auto;top:calc(64px + env(safe-area-inset-top));z-index:2;margin:0}
+ body.nolast::before{content:"출력 이미지를 접어 두었어요"}
+ #last{top:calc(100px + env(safe-area-inset-top));height:calc(100% - 180px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+}
+/* 강조·약화 색칠 */
+.hlwrap{position:relative;background:var(--bg);border-radius:10px}
+.hlwrap textarea{position:relative;z-index:1;background:transparent!important}
+.hl{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;font:16px/1.4 -apple-system,sans-serif;padding:10px;border:1px solid transparent;white-space:pre-wrap;overflow-wrap:break-word;user-select:none;-webkit-user-select:none}
+@supports (-webkit-touch-callout:none){.hl{padding-left:13px;padding-right:13px}}
+.hl .mopen{box-shadow:-2px 0 0 var(--fg),inset 0 -2px 0 var(--fg)}
+.hl .mclose{box-shadow:2px 0 0 var(--fg),inset 0 -2px 0 var(--fg)}
+textarea.fold+.hl{display:none}
+.key{padding:0 4px;border-radius:4px}.key.up{background:rgba(245,140,20,.45)}.key.down{background:rgba(56,132,255,.45)}.key.neg{background:rgba(236,72,153,.45)}
+/* 탭 넘김 */
+#filters button{white-space:nowrap}
+@media (orientation:portrait){
+ main.fromR{animation:fromR .22s ease-out}
+ main.fromL{animation:fromL .22s ease-out}
+}
+@keyframes fromR{from{transform:translateX(40px);opacity:.3}}
+@keyframes fromL{from{transform:translateX(-40px);opacity:.3}}
+html,body{overflow-x:hidden}
+/* 라이트 테마: 홈 화면 앱의 흰 상태 표시줄 글자가 보이도록 위쪽만 살짝 어둡게 */
+@media (display-mode:standalone){:root[data-theme=light] body::after{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:rgba(0,0,0,.35);z-index:30;pointer-events:none}}
 </style></head><body>
 <nav><button id="tabMake" class="on">✏️ 생성</button><button id="tabGallery">🖼 갤러리</button></nav>
 <main id="make">
@@ -132,10 +170,11 @@ textarea.fold{white-space:nowrap;min-height:0;height:44px!important;overflow:hid
   <div class="note" id="allowance">토큰을 저장하면 잔액과 V5 무료 한도를 보여줘요</div>
   <div class="note" id="freeinfo"></div>
   <div class="note" id="status"></div>
+  <div id="queue" hidden><div class="head"><b id="qTitle"></b><div><button id="qResume" class="on">이어서</button> <button id="qClear">비우기</button></div></div><div id="qList"></div></div>
  </div>
- <img id="last" hidden>
- <button id="readMeta">📥 외부 이미지에서 프롬프트 불러오기</button><input id="readFile" type="file" accept=".png,image/png" hidden>
- <div id="i2iRow"><button id="ipFile">🖌 이미지 골라 인페인트</button><input id="ipInput" type="file" accept="image/*" hidden></div>
+ <img id="last" hidden><button id="lastFold">▲ 출력 이미지 접기</button>
+ <div id="i2iRow"><button id="readMeta">📥 프롬프트 추출</button><button id="ipFile">🖌 인페인트</button></div>
+ <input id="readFile" type="file" accept=".png,image/png" hidden><input id="ipInput" type="file" accept="image/*" hidden>
  <div class="card" id="inpaint" hidden>
   <div class="head"><b>인페인트</b><div><button id="ipEdit">다시 편집</button> <button id="ipOff">해제</button></div></div>
   <img id="ipThumb">
@@ -151,7 +190,8 @@ textarea.fold{white-space:nowrap;min-height:0;height:44px!important;overflow:hid
   <div class="inline"><button id="presetLoad">불러오기</button><button id="presetDel">삭제</button></div>
   <div class="inline"><input id="presetName" placeholder="새 프리셋 이름"><button id="presetSave">저장</button></div></div>
  <div class="card"><div class="lbl"><span>프롬프트</span><button data-fold="prompt">▲ 접기</button></div><textarea id="prompt" placeholder="1girl, ..."></textarea>
-  <div class="lbl"><span>네거티브 프롬프트</span><button data-fold="negative">▲ 접기</button></div><textarea id="negative" class="small"></textarea></div>
+  <div class="lbl"><span>네거티브 프롬프트</span><button data-fold="negative">▲ 접기</button></div><textarea id="negative" class="small"></textarea>
+  <div class="note">색: <span class="key up">강조</span> <span class="key down">약화</span> <span class="key neg">음수</span> · 진한 칸은 {} [] :: 기호</div></div>
  <div id="chars"></div>
  <button id="addchar">＋ 캐릭터 추가</button>
  <div class="card">
@@ -165,12 +205,13 @@ textarea.fold{white-space:nowrap;min-height:0;height:44px!important;overflow:hid
  <div class="card"><label>NovelAI Persistent API 토큰 (이 기기에만 저장)</label>
   <input id="token" type="password" placeholder="pst-..." autocomplete="off" autocapitalize="off" spellcheck="false">
   <button id="tokenSave" class="wide">토큰 저장</button></div>
+ <div class="card"><label>화면 테마</label><select id="theme"><option value="">시스템 설정 따름</option><option value="light">라이트</option><option value="dark">다크</option></select></div>
  <div class="card"><label>백업 (이미지·즐겨찾기·프리셋·설정, 토큰 제외)</label>
   <div class="inline"><button id="backup">백업 만들기</button><button id="restore">백업 복원</button></div>
   <div id="backupOut"></div><input id="restoreFile" type="file" hidden></div>
 </main>
 <main id="gallery" hidden>
- <div id="filters"><button id="fAll" class="on">전체</button><button id="fFav">★ 즐겨찾기</button></div>
+ <div id="filters"><button id="fAll" class="on">생성</button><button id="fExt">가져온</button><button id="fFav">★ 즐겨찾기</button></div>
  <input id="search" type="search" placeholder="프롬프트 검색">
  <div id="gtools"><button id="select">☑ 선택</button><button id="import">⬆ 가져오기</button><input id="importFile" type="file" accept=".png,.txt,.jpg,.jpeg,.webp" multiple hidden></div>
  <div id="grid"></div><div id="empty" hidden></div><button id="more" class="wide" hidden>더 보기</button>
@@ -347,25 +388,38 @@ function readJSON(k, fallback) { try { return JSON.parse(local.get(k)) || fallba
 
 let state = Object.assign({ count: "1" }, DEFAULTS), current = null, i2i = null, account = null;
 let ip = null; // 적용 중인 인페인트
-let filtered = [], shown = 0, favOnly = false, selecting = false, busy = false, stopping = false, lastId = null;
+let filtered = [], shown = 0, favOnly = false, extOnly = false, selecting = false, busy = false, lastId = null;
 const selected = new Set(), recs = new Map(), urls = {}, thumbUrls = {};
 
 // ---------- 저장소 ----------
 let dbPromise = null;
 function db() {
   if (!dbPromise) dbPromise = new Promise((ok, no) => {
-    const r = indexedDB.open("nai-launcher", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("images", { keyPath: "id" });
-    r.onsuccess = () => ok(r.result);
+    const r = indexedDB.open("nai-launcher", 2);
+    r.onupgradeneeded = () => {
+      const names = r.result.objectStoreNames;
+      if (!names.contains("images")) r.result.createObjectStore("images", { keyPath: "id" });
+      if (!names.contains("queue")) r.result.createObjectStore("queue", { keyPath: "key" });
+    };
+    r.onblocked = () => toast("다른 창의 앱을 닫고 다시 열어 주세요");
+    r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); };
     r.onerror = () => { dbPromise = null; no(r.error); };
   });
   return dbPromise;
 }
-async function store(mode, fn) {
+async function store(mode, fn, name = "images") {
+  try { return await storeOnce(mode, fn, name); }
+  catch (e) {
+    if (e && e.name === "QuotaExceededError") throw e;
+    dbPromise = null;
+    return storeOnce(mode, fn, name);
+  }
+}
+async function storeOnce(mode, fn, name) {
   const d = await db();
   return new Promise((ok, no) => {
-    const t = d.transaction("images", mode);
-    const r = fn(t.objectStore("images"));
+    const t = d.transaction(name, mode);
+    const r = fn(t.objectStore(name));
     t.oncomplete = () => ok(r && r.result);
     t.onabort = t.onerror = () => no(t.error || new Error("저장 공간 오류"));
   });
@@ -401,7 +455,7 @@ async function addImage(id, png, meta, fav) {
 
 // ---------- 입력 화면 ----------
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-function grow(t) { if (!t.offsetParent || t.classList.contains("fold")) return; const y = window.scrollY; t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; window.scrollTo(0, y); }
+function grow(t) { paint(t); if (!t.offsetParent || t.classList.contains("fold")) return; const y = window.scrollY; t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; window.scrollTo(0, y); }
 function growAll() { document.querySelectorAll("textarea").forEach(grow); }
 function read() { FIELDS.forEach(k => state[k] = $(k).value); return state; }
 let saveTimer = null;
@@ -572,7 +626,7 @@ function updateFree() {
   } else { tag = "약 " + cost + " Anlas?"; why += " (유료라면 약 " + cost + " Anlas)"; }
   $("freeinfo").textContent = why;
   $("freeinfo").className = "note" + (free === false ? " warn" : "");
-  if (!busy) $("go").textContent = "✨ 생성 · " + tag;
+  $("go").textContent = (busy ? "＋ 추가 · " : "✨ 생성 · ") + tag;
   return free;
 }
 
@@ -625,7 +679,14 @@ async function generate(o, token, source) {
     body.action = "img2img";
     Object.assign(body.parameters, { image: source.image, strength: source.strength, noise: source.noise, extra_noise_seed: seed });
   }
-  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 180000);
+  // 제한 시간은 화면이 보이는 동안만 셈 (내려 둔 사이 도착한 응답을 버리지 않도록)
+  const abort = new AbortController();
+  let left = 180, away = false;
+  const timer = setInterval(() => {
+    if (document.visibilityState !== "visible") { away = true; return; }
+    if (away) { away = false; left = Math.min(left, 90); }
+    if (--left <= 0) abort.abort();
+  }, 1000);
   try {
     let res;
     try {
@@ -641,7 +702,7 @@ async function generate(o, token, source) {
     }
     const zip = new Uint8Array(await res.arrayBuffer());
     return { seed, png: new Blob([new Uint8Array(firstFileInZip(zip))], { type: "image/png" }) };
-  } finally { clearTimeout(timer); }
+  } finally { clearInterval(timer); }
 }
 function stamp() {
   const d = new Date(), p = (n, w) => String(n).padStart(w || 2, "0");
@@ -650,49 +711,12 @@ function stamp() {
 }
 function showLast(id) { lastId = id; $("last").src = urlOf(id); $("last").hidden = false; }
 $("last").onclick = () => open(lastId);
-$("stop").onclick = () => { stopping = true; $("stop").textContent = "중지 중"; };
-
-$("go").onclick = async () => {
-  if (busy) return;
-  let done = 0, total = 1, msg = "";
-  busy = true; stopping = false; $("count").hidden = true;
-  $("go").disabled = true; $("stop").hidden = false; $("stop").textContent = "중지";
-  const before = account && account.anlas;
-  try {
-    const token = local.get(TOKEN_KEY);
-    if (!token) throw new Error("아래 토큰 칸에 NovelAI 토큰을 저장하세요");
-    const o = parseForm(read()); save();
-    total = Number(state.count) || 1;
-    const source = ip ? { image: ip.out.image, mask: ip.out.mask, strength: Number($("ipStrength").value) } : i2i ? { image: await sourceBase64(recs.get(i2i).png, o.width, o.height), strength: Number($("strength").value), noise: Number($("noise").value) } : null;
-    for (let n = 0; n < total && !stopping; n++) {
-      $("go").textContent = "생성 중 " + (n + 1) + "/" + total;
-      $("status").textContent = "앱을 닫거나 다른 앱으로 넘어가지 마세요";
-      const one = Object.assign({}, o, { seed: o.seed === null ? null : o.seed + n });
-      const r = await generate(one, token, source);
-      const id = stamp() + "_" + r.seed + ".png";
-      const meta = Object.assign({}, one, { seed: r.seed }, source ? (source.mask ? { inpaint: source.strength } : { strength: source.strength, noise: source.noise }) : {});
-      try { await addImage(id, r.png, meta); }
-      catch (e) {
-        const a = el("a", "filebtn", "저장 실패: 눌러서 이미지 받기");
-        a.href = URL.createObjectURL(r.png); a.download = r.seed + ".png"; $("make").prepend(a);
-        throw e;
-      }
-      done++; showLast(id);
-      if (!$("gallery").hidden) refreshGrid();
-      if (n + 1 < total && !stopping) await new Promise(ok => setTimeout(ok, 1500));
-    }
-    msg = done + "장 저장 완료";
-  } catch (e) {
-    msg = (done ? done + "장 저장 후 " : "") + "실패: " + e.message;
-  }
-  await refreshAccount();
-  if (done && typeof before === "number" && account && typeof account.anlas === "number" && before > account.anlas) msg += " · Anlas " + (before - account.anlas) + " 사용";
-  busy = false; $("go").disabled = false; $("stop").hidden = true; $("count").hidden = false; $("status").textContent = msg; toast(msg); updateFree();
-};
 
 // ---------- 갤러리 ----------
+// 앱에서 만든 이미지의 이름은 시각_밀리초_시드.png, 그 밖은 가져온 이미지
+const isExt = r => !/\/\d{6}_\d{3}_\d+\.png$/.test(r.id);
 function matches(r) {
-  if (favOnly && !r.fav) return false;
+  if (favOnly ? !r.fav : isExt(r) !== extOnly) return false;
   const q = $("search").value.trim().toLowerCase();
   if (!q) return true;
   const m = r.meta || {};
@@ -719,7 +743,7 @@ function more(n) {
   });
   $("more").hidden = shown >= filtered.length;
   $("empty").hidden = filtered.length > 0;
-  $("empty").textContent = $("search").value.trim() ? "검색 결과가 없어요" : favOnly ? "즐겨찾기한 이미지가 없어요" : "아직 생성한 이미지가 없어요";
+  $("empty").textContent = $("search").value.trim() ? "검색 결과가 없어요" : favOnly ? "즐겨찾기한 이미지가 없어요" : extOnly ? "가져온 이미지가 없어요" : "아직 생성한 이미지가 없어요";
 }
 function drawSelection() {
   [...$("grid").children].forEach(c => c.classList.toggle("sel", selected.has(c.dataset.id)));
@@ -749,9 +773,14 @@ $("selDel").onclick = async function () {
 $("more").onclick = () => more();
 window.addEventListener("scroll", () => { if (!$("gallery").hidden && !$("more").hidden && window.innerHeight + window.scrollY > document.body.offsetHeight - 200) more(); });
 $("search").oninput = () => refreshGrid();
-function filter(f) { favOnly = f; $("fAll").className = f ? "" : "on"; $("fFav").className = f ? "on" : ""; refreshGrid(); }
-$("fAll").onclick = () => filter(false);
-$("fFav").onclick = () => filter(true);
+function filter(f) {
+  favOnly = f === "fav"; extOnly = f === "ext";
+  [["fAll", "gen"], ["fExt", "ext"], ["fFav", "fav"]].forEach(([id, v]) => $(id).className = v === f ? "on" : "");
+  setSelecting(false); refreshGrid();
+}
+$("fAll").onclick = () => filter("gen");
+$("fExt").onclick = () => filter("ext");
+$("fFav").onclick = () => filter("fav");
 function tab(name) {
   const g = name === "gallery";
   $("make").hidden = g; $("gallery").hidden = !g; $("bottom").hidden = g;
@@ -978,7 +1007,7 @@ $("importFile").onchange = async function () {
 async function importFiles(files) {
   const texts = {}, isImage = f => /\.(png|jpe?g|webp)$/i.test(f.name) || /^image\//.test(f.type);
   for (const f of files) if (/\.txt$/i.test(f.name)) texts[f.name.replace(/\.txt$/i, "")] = await f.text();
-  let added = 0, failed = 0, noMeta = 0;
+  let added = 0, failed = 0, noMeta = 0, outside = 0;
   for (const f of files.filter(isImage)) {
     try {
       let meta = null;
@@ -991,11 +1020,11 @@ async function importFiles(files) {
       const old = recs.get(id);
       if (!meta && old) meta = old.meta;
       await addImage(id, f.slice(0, f.size, f.type || "image/png"), meta, old && old.fav);
-      added++; if (!meta) noMeta++;
+      added++; if (!meta) noMeta++; if (isExt({ id })) outside++;
     } catch (e) { failed++; }
   }
   toast(added + "장 가져옴" + (noMeta ? " · 설정 없음 " + noMeta + "장 (ⓘ에서 이유 확인)" : "") + (failed ? " · 실패 " + failed : ""));
-  if (!$("gallery").hidden) refreshGrid();
+  if (!$("gallery").hidden) { if (added) filter(outside ? "ext" : "gen"); else refreshGrid(); }
 }
 
 // 메타데이터가 없는 이유를 파일 내용으로 확인
@@ -1078,7 +1107,8 @@ $("tokenSave").onclick = () => {
   drawPresets(); write(); initFolds();
   try {
     (await store("readonly", s => s.getAll())).forEach(r => recs.set(r.id, r));
-    if (recs.size) showLast([...recs.keys()].sort().pop());
+    const mine = [...recs.values()].filter(r => !isExt(r)).map(r => r.id).sort();
+    if (mine.length) showLast(mine.pop());
   } catch (e) { toast("저장소를 열지 못했어요: " + e.message); }
   refreshAccount();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -1438,4 +1468,272 @@ document.addEventListener("drop", async e => {
   if (current) close();
   await readExternal(image);
 });
+
+// ---------- 생성 큐 ----------
+// 버튼을 누른 순간의 프롬프트·크기·원본 이미지를 작업으로 저장해 차례로 처리
+const MAX_QUEUE = 100;
+let jobs = [], running = false, paused = false, finished = 0, adding = Promise.resolve();
+let inflight = null, hidCount = 0, wake = null, startAnlas = null, pauseReason = "";
+const remaining = () => jobs.reduce((n, j) => n + j.total - j.done, 0);
+const persistQueue = () => store("readwrite", s => s.put({ key: "q", jobs, running: running && !paused, at: Date.now() }), "queue").catch(() => toast("대기열을 저장하지 못했어요. 앱이 닫히면 사라질 수 있어요"));
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+
+async function holdScreen() {
+  try { if (running && !paused && navigator.wakeLock && document.visibilityState === "visible") wake = await navigator.wakeLock.request("screen"); } catch (e) {}
+}
+function releaseScreen() { if (wake) wake.release().catch(() => {}); wake = null; }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") hidCount++; else holdScreen(); });
+function whenVisible() {
+  return document.visibilityState === "visible" ? Promise.resolve() : new Promise(ok => {
+    const on = () => { if (document.visibilityState === "visible") { document.removeEventListener("visibilitychange", on); ok(); } };
+    document.addEventListener("visibilitychange", on);
+  });
+}
+
+function drawQueue() {
+  const n = remaining(), box = $("queue");
+  busy = running;
+  box.hidden = !jobs.length;
+  $("stop").hidden = !jobs.length || paused;
+  $("stop").textContent = "■ " + n;
+  $("qTitle").textContent = paused ? "일시정지 · 남은 " + n + "장" : "생성 중 · 남은 " + n + "장";
+  $("qResume").hidden = !paused;
+  const list = $("qList"); list.textContent = "";
+  jobs.forEach((job, i) => {
+    const row = el("div", "qrow"), del = el("button", null, "✕");
+    const kind = job.source ? (job.source.mask ? "인페인트 · " : "i2i · ") : "";
+    row.appendChild(el("span", null, (i === 0 && running ? "▶ " : "") + kind + job.o.width + "×" + job.o.height + " · " + job.done + "/" + job.total + " · " + job.o.prompt));
+    del.onclick = () => { jobs.splice(jobs.indexOf(job), 1); if (!jobs.length) paused = false; persistQueue(); drawQueue(); };
+    row.appendChild(del); list.appendChild(row);
+  });
+  updateFree();
+}
+
+async function enqueue() {
+  try {
+    if (!local.get(TOKEN_KEY)) throw new Error("아래 토큰 칸에 NovelAI 토큰을 저장하세요");
+    const o = parseForm(read()), total = Number(state.count) || 1;
+    save();
+    // 누른 시점의 값을 먼저 붙잡아 둠
+    const free = updateFree() === true;
+    const inpaint = ip && { image: ip.out.image, mask: ip.out.mask, strength: Number($("ipStrength").value) };
+    const i2iBlob = !inpaint && i2i ? recs.get(i2i).png : null, strength = Number($("strength").value), noise = Number($("noise").value);
+    const source = inpaint || (i2iBlob ? { image: await sourceBase64(i2iBlob, o.width, o.height), strength, noise } : null);
+    if (remaining() + total > MAX_QUEUE) throw new Error("대기열은 " + MAX_QUEUE + "장까지예요");
+    if (!jobs.length) { finished = 0; paused = false; }
+    jobs.push({ o, total, done: 0, source, free });
+    persistQueue(); drawQueue();
+    if (paused) toast("대기열에 넣었어요. 위에서 '이어서'를 누르면 시작해요");
+    else { if (running) toast("대기열에 " + total + "장 추가"); runQueue(); }
+  } catch (e) {
+    $("status").textContent = "실패: " + e.message; toast("실패: " + e.message);
+  }
+}
+// 연달아 눌러도 누른 순서대로 쌓임
+$("go").onclick = () => { adding = adding.then(enqueue); };
+
+async function runQueue() {
+  if (running || paused || !jobs.length) return;
+  running = true; pauseReason = ""; startAnlas = account && account.anlas;
+  holdScreen(); drawQueue();
+  let retries = 0;
+  while (jobs.length && !paused) {
+    const job = jobs[0];
+    let hidden = hidCount;
+    $("status").textContent = job.sent ? "끊긴 이미지를 확인하는 중…" : "화면을 켠 채로 앱을 열어 두세요";
+    try {
+      inflight = job;
+      const token = local.get(TOKEN_KEY);
+      if (!token) throw new Error("토큰을 저장하세요");
+      // 유료 작업은 화면이 켜져 있을 때만 새 요청을 보냄
+      if (!job.free) await whenVisible();
+      hidden = hidCount;
+      if (job.sent && await alreadySaved(job.req)) { completeImage(job); finished++; }
+      else {
+        if (job.sent && !job.free) await checkCharge(job);
+        // 끊겨도 같은 그림을 다시 받을 수 있게 시드를 보내기 전에 정해 저장
+        if (job.seed === undefined) job.seed = job.o.seed === null ? Math.floor(Math.random() * 4294967295) : job.o.seed + job.done;
+        if (!job.req) job.req = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        if (!job.free && !job.sent) {
+          await refreshAccount();
+          job.before = account && account.anlas;
+        }
+        job.sent = true; await persistQueue();
+        const one = Object.assign({}, job.o, { seed: job.seed });
+        const r = await generate(one, token, job.source);
+        const id = stamp() + "_" + r.seed + ".png", src = job.source;
+        const meta = Object.assign({}, one, { req: job.req }, src ? (src.mask ? { inpaint: src.strength } : { strength: src.strength, noise: src.noise }) : {});
+        try { await addImage(id, r.png, meta); }
+        catch (e) {
+          const a = el("a", "filebtn", "저장 실패: 눌러서 이미지 받기");
+          a.href = URL.createObjectURL(r.png); a.download = r.seed + ".png"; $("make").prepend(a);
+          completeImage(job); e.storage = true; throw e;
+        }
+        completeImage(job); finished++; showLast(id);
+        if (!$("gallery").hidden) refreshGrid(true);
+      }
+      retries = 0;
+    } catch (e) {
+      const refused = /^HTTP (400|401|402)/.test(e.message);
+      if (hidCount !== hidden || document.visibilityState === "hidden") job.interrupted = true;
+      // 앱을 내려서 끊긴 경우 자동으로 다시 시도. 직전 요청이 서버에서 처리 중이면 429가 올 수 있어 간격을 늘림
+      if (job.interrupted && !refused && !e.storage && !e.charged && retries < 5) {
+        retries++; persistQueue(); await whenVisible(); await sleep(Math.min(1500 * 2 ** (retries - 1), 15000)); continue;
+      }
+      paused = true; retries = 0;
+      pauseReason = e.message;
+      if (refused) { delete job.sent; delete job.interrupted; }
+      // 요청 내용 자체가 거절되면 같은 작업을 반복하지 않도록 제거
+      if (/^HTTP 400/.test(e.message) && jobs[0] === job) jobs.shift();
+    }
+    inflight = null;
+    if (jobs[0] === job && job.done >= job.total) jobs.shift();
+    persistQueue(); drawQueue();
+    if (jobs.length && !paused) await sleep(1500);
+  }
+  running = false; releaseScreen();
+  if (!jobs.length) paused = false;
+  persistQueue();
+  await refreshAccount();
+  let msg = pauseReason ? (finished ? finished + "장 저장 후 " : "") + "실패: " + pauseReason : finished + "장 저장 완료";
+  if (typeof startAnlas === "number" && account && typeof account.anlas === "number" && startAnlas > account.anlas) msg += " · Anlas " + (startAnlas - account.anlas) + " 사용";
+  $("status").textContent = msg; toast(msg); drawQueue();
+  if (jobs.length && !paused) runQueue();
+}
+function completeImage(job) {
+  job.done++;
+  ["seed", "req", "sent", "before", "interrupted"].forEach(k => delete job[k]);
+}
+async function alreadySaved(req) {
+  const all = await store("readonly", s => s.getAll());
+  return all.some(r => r.meta && r.meta.req === req);
+}
+// 끊긴 유료 요청: 잔액이 그대로면 다시 보내고, 줄었으면 이중 차감을 막기 위해 멈춤
+async function checkCharge(job) {
+  await sleep(8000);
+  await refreshAccount();
+  if (!account || typeof account.anlas !== "number" || typeof job.before !== "number") {
+    // 확인할 수 없으면 사용자가 '이어서'를 눌러 결정
+    const e = new Error("끊긴 요청의 Anlas 차감 여부를 확인하지 못했어요. 잔액을 확인한 뒤 '이어서'를 누르세요");
+    e.charged = true; delete job.sent; throw e;
+  }
+  if (account.anlas < job.before) {
+    const e = new Error("끊긴 요청에서 Anlas " + (job.before - account.anlas) + "가 차감됐고 그 이미지는 받을 수 없어요. '이어서'를 누르면 같은 시드로 다시 생성해요 (다시 차감)");
+    e.charged = true; delete job.sent; throw e;
+  }
+}
+// 중지: 지금 만드는 장은 끝내고 나머지는 비움
+$("stop").onclick = () => {
+  if (inflight && jobs[0] === inflight) { inflight.total = inflight.done + 1; jobs = [inflight]; }
+  else jobs = [];
+  persistQueue(); drawQueue();
+};
+$("qResume").onclick = () => { paused = false; runQueue(); drawQueue(); };
+$("qClear").onclick = () => { jobs = inflight && jobs[0] === inflight ? [inflight] : []; if (!jobs.length) paused = false; persistQueue(); drawQueue(); };
+
+// 앱이 꺼졌다 켜지면 대기열을 복원. 생성 중에 꺼진 지 30분 이내면 자동으로 이어서 진행
+(async () => {
+  try {
+    const rec = await store("readonly", s => s.get("q"), "queue");
+    if (rec && rec.jobs.length) {
+      rec.jobs.forEach(j => { if (j.sent) j.interrupted = true; });
+      const resume = rec.running && Date.now() - rec.at < 30 * 60 * 1000;
+      jobs = rec.jobs.concat(jobs); paused = !resume; drawQueue();
+      if (resume) runQueue();
+    }
+  } catch (e) {}
+})();
+
+// ---------- 출력 이미지 접기 ----------
+function setOutput(folded) {
+  document.body.classList.toggle("nolast", folded);
+  $("lastFold").textContent = folded ? "▼ 출력 이미지 펼치기" : "▲ 출력 이미지 접기";
+  try { local.set("nai_nolast", folded ? "1" : ""); } catch (e) {}
+}
+$("lastFold").onclick = () => setOutput(!document.body.classList.contains("nolast"));
+setOutput(!!local.get("nai_nolast"));
+
+// ---------- 화면 테마 ----------
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  const v = local.get("nai_theme") || "";
+  const t = v || (darkQuery.matches ? "dark" : "light");
+  document.documentElement.dataset.theme = t;
+  $("theme").value = v;
+}
+$("theme").onchange = () => { try { local.set("nai_theme", $("theme").value); } catch (e) {} applyTheme(); };
+darkQuery.addEventListener("change", applyTheme);
+applyTheme();
+
+// ---------- 생성 ↔ 갤러리 좌우 스와이프 ----------
+let tabTouch = null;
+document.addEventListener("touchstart", e => {
+  tabTouch = null;
+  if (e.touches.length !== 1 || selecting || !$("viewer").hidden && !split() || !$("ext").hidden || !$("editor").hidden) return;
+  // 입력칸, 슬라이더, 하단 바, 사진 보기에서 시작한 동작은 제외
+  if (e.target.closest("input,textarea,select,#viewer,#bottom,#selbar,nav")) return;
+  const p = e.touches[0];
+  if (p.clientX < 24 || p.clientX > innerWidth - 24) return;
+  tabTouch = { x: p.clientX, y: p.clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", e => {
+  if (!tabTouch) return;
+  const p = e.changedTouches[0], dx = p.clientX - tabTouch.x, dy = p.clientY - tabTouch.y, ms = Date.now() - tabTouch.t;
+  tabTouch = null;
+  if (ms > 700 || Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+  const onGallery = !$("gallery").hidden;
+  if (dx < 0 && !onGallery) slideTab("gallery", "fromR");
+  else if (dx > 0 && onGallery) slideTab("make", "fromL");
+}, { passive: true });
+document.addEventListener("touchcancel", () => { tabTouch = null; });
+function slideTab(name, cls) {
+  tab(name);
+  const m = $(name);
+  m.classList.add(cls);
+  setTimeout(() => m.classList.remove(cls), 250);
+}
+
+// ---------- 강조 · 약화 구간 색칠 ----------
+// NovelAI 문법: {강조} [약화] (겹칠 때마다 1.05배), 숫자::내용 :: (숫자 없는 ::에서 끝남)
+function weightSpans(text) {
+  const re = /(-?(?:\d+(?:\.\d*)?|\.\d+))::|::|[{}\[\]]|[^{}\[\]:\-.\d]+|[\s\S]/g;
+  const out = [];
+  let num = null, depth = 0, m;
+  const weight = () => (num === null ? 1 : num) * Math.pow(1.05, depth);
+  while ((m = re.exec(text))) {
+    const s = m[0];
+    let mark = "", w;
+    if (m[1] !== undefined) { num = Number(m[1]); mark = "open"; w = weight(); }
+    else if (s === "::") { w = weight(); mark = num === null && !depth ? "" : "close"; num = null; depth = 0; }
+    else if (s === "{" || s === "[") { depth += s === "{" ? 1 : -1; mark = "brace"; w = weight(); }
+    else if (s === "}" || s === "]") { mark = "brace"; w = weight(); depth += s === "}" ? -1 : 1; }
+    else w = weight();
+    const last = out[out.length - 1];
+    if (!mark && last && !last.mark && last.w === w) last.s += s; else out.push({ s, w, mark });
+  }
+  return out;
+}
+function paint(t) {
+  if (!t.parentNode) return;
+  let box = t.parentNode;
+  if (!box.classList.contains("hlwrap")) {
+    box = el("div", "hlwrap"); t.parentNode.insertBefore(box, t);
+    box.append(t, el("div", "hl"));
+  }
+  const layer = box.lastChild;
+  layer.textContent = "";
+  weightSpans(t.value).forEach(p => {
+    const span = el("span", null, p.s);
+    const neutral = Math.abs(p.w - 1) < 0.001;
+    if (!neutral || p.mark) {
+      const rgb = p.w < 0 ? "236,72,153" : p.w > 1.001 ? "245,140,20" : p.w < 0.999 ? "56,132,255" : "140,140,150";
+      const alpha = Math.min(0.55, 0.2 + Math.abs(p.w - 1) * 0.5) + (p.mark ? 0.2 : 0);
+      span.style.backgroundColor = "rgba(" + rgb + "," + alpha.toFixed(2) + ")";
+    }
+    if (p.mark === "open") span.className = "mopen";
+    if (p.mark === "close") span.className = "mclose";
+    layer.appendChild(span);
+  });
+}
+growAll();
 </script></body></html>
