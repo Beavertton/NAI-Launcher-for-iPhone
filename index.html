@@ -90,6 +90,25 @@ main{padding:calc(68px + env(safe-area-inset-top)) 12px 100px}
 #gorow #go{margin:0}
 #status:empty{display:none}
 #toast{top:calc(64px + env(safe-area-inset-top))}
+/* 접기 */
+textarea.fold{white-space:nowrap;min-height:0;height:44px!important;overflow:hidden;color:var(--sub)}
+.lbl{display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;font-size:13px;color:var(--sub)}
+.lbl:first-child{margin-top:0}
+.lbl button{padding:4px 10px;font-size:13px}
+#bar{flex-wrap:wrap}#bar button{flex:1 0 22%}
+#i2iRow{display:flex;gap:8px;margin-bottom:12px}#i2iRow button{flex:1;min-width:0;font-size:14px}
+#ipThumb{max-width:60%;max-height:240px;border-radius:8px;display:block}
+/* 인페인트 편집기 */
+#editor{position:fixed;inset:0;z-index:25;background:#101014;color:#fff;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#editor button,#editor select{background:#1c1c22;color:#fff;border-color:#34343e}
+#editor button.on{background:var(--accent);border-color:var(--accent)}
+#edTop{display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}#edTop>*{flex:1;min-width:0}
+#edStage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;background:#000}
+#edCanvas{display:block;background:repeating-conic-gradient(#555 0 25%,#444 0 50%) 0 0/24px 24px;outline:1px solid #888;touch-action:none}
+#edTools{padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+#edTools .inline{margin-top:6px}#edTools button{font-size:14px;padding:9px 4px}
+#edTools label{margin:0;display:flex;align-items:center;gap:8px;font-size:13px}
+#edBrush{flex:1}
 </style></head><body>
 <nav><button id="tabMake" class="on">✏️ 생성</button><button id="tabGallery">🖼 갤러리</button></nav>
 <main id="make">
@@ -102,6 +121,12 @@ main{padding:calc(68px + env(safe-area-inset-top)) 12px 100px}
  </div>
  <img id="last" hidden>
  <button id="readMeta">📥 외부 이미지에서 프롬프트 불러오기</button><input id="readFile" type="file" accept=".png,image/png" hidden>
+ <div id="i2iRow"><button id="ipFile">🖌 이미지 골라 인페인트</button><input id="ipInput" type="file" accept="image/*" hidden></div>
+ <div class="card" id="inpaint" hidden>
+  <div class="head"><b>인페인트</b><div><button id="ipEdit">다시 편집</button> <button id="ipOff">해제</button></div></div>
+  <img id="ipThumb">
+  <label>강도 <span id="ipStrengthV">1</span> (1이면 칠한 곳을 새로 그림)</label><input id="ipStrength" type="range" min="0.05" max="1" step="0.05" value="1">
+ </div>
  <div class="card" id="i2i" hidden>
   <div class="head"><b>img2img 원본</b><button id="i2iOff">해제</button></div>
   <img id="i2iThumb">
@@ -111,8 +136,8 @@ main{padding:calc(68px + env(safe-area-inset-top)) 12px 100px}
  <div class="card"><label>프리셋 (프롬프트·네거티브·캐릭터)</label><select id="preset"></select>
   <div class="inline"><button id="presetLoad">불러오기</button><button id="presetDel">삭제</button></div>
   <div class="inline"><input id="presetName" placeholder="새 프리셋 이름"><button id="presetSave">저장</button></div></div>
- <div class="card"><label>프롬프트</label><textarea id="prompt" placeholder="1girl, ..."></textarea>
-  <label>네거티브 프롬프트</label><textarea id="negative" class="small"></textarea></div>
+ <div class="card"><div class="lbl"><span>프롬프트</span><button data-fold="prompt">▲ 접기</button></div><textarea id="prompt" placeholder="1girl, ..."></textarea>
+  <div class="lbl"><span>네거티브 프롬프트</span><button data-fold="negative">▲ 접기</button></div><textarea id="negative" class="small"></textarea></div>
  <div id="chars"></div>
  <button id="addchar">＋ 캐릭터 추가</button>
  <div class="card">
@@ -141,10 +166,20 @@ main{padding:calc(68px + env(safe-area-inset-top)) 12px 100px}
 <div id="viewer" hidden>
  <div id="track"><img id="prevImg" alt=""><img id="full" alt=""><img id="nextImg" alt=""></div>
  <div id="hint">좌우: 이동 · 위: 정보 · 아래: 닫기</div>
- <div id="bar" hidden><button id="vBack">← 뒤로</button><button id="vFav">☆ 즐겨찾기</button><button id="vSave">⬇ 저장</button><button id="vInfo">ⓘ 정보</button><button id="vI2i">🎨 i2i</button><button id="vDel">삭제</button></div>
+ <div id="bar" hidden><button id="vBack">← 뒤로</button><button id="vFav">☆ 즐겨찾기</button><button id="vSave">⬇ 저장</button><button id="vInfo">ⓘ 정보</button><button id="vI2i">🎨 i2i</button><button id="vIp">🖌 인페인트</button><button id="vDel">삭제</button></div>
  <div id="sheet" hidden></div>
 </div>
 <div id="ext" hidden></div>
+<div id="editor" hidden>
+ <div id="edTop"><button id="edCancel">취소</button><select id="edSize" aria-label="비율"></select><button id="edDone" class="on">완료</button></div>
+ <div id="edStage"><canvas id="edCanvas"></canvas></div>
+ <div id="edTools">
+  <label>붓 크기<input id="edBrush" type="range" min="8" max="90" value="32"></label>
+  <div class="inline"><button id="edDraw" class="on">✏️ 칠하기</button><button id="edErase">지우개</button><button id="edUndo">되돌리기</button><button id="edClear">모두 지움</button></div>
+  <div class="inline"><button id="edFit">이미지 맞춤</button><label><input id="edFill" type="checkbox" checked>빈 영역도 그리기</label></div>
+  <div class="note">한 손가락: 그리기 · 두 손가락: 이동, 확대, 회전</div>
+ </div>
+</div>
 <div id="toast" hidden></div>
 <script>
 function inflateRaw(src) {
@@ -295,6 +330,7 @@ const local = {
 function readJSON(k, fallback) { try { return JSON.parse(local.get(k)) || fallback; } catch (e) { return fallback; } }
 
 let state = Object.assign({ count: "1" }, DEFAULTS), current = null, i2i = null, account = null;
+let ip = null; // 적용 중인 인페인트
 let filtered = [], shown = 0, favOnly = false, selecting = false, busy = false, stopping = false, lastId = null;
 const selected = new Set(), recs = new Map(), urls = {}, thumbUrls = {};
 
@@ -349,7 +385,7 @@ async function addImage(id, png, meta, fav) {
 
 // ---------- 입력 화면 ----------
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
-function grow(t) { if (!t.offsetParent) return; const y = window.scrollY; t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; window.scrollTo(0, y); }
+function grow(t) { if (!t.offsetParent || t.classList.contains("fold")) return; const y = window.scrollY; t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; window.scrollTo(0, y); }
 function growAll() { document.querySelectorAll("textarea").forEach(grow); }
 function read() { FIELDS.forEach(k => state[k] = $(k).value); return state; }
 let saveTimer = null;
@@ -361,6 +397,27 @@ function ensureSize(v) {
 }
 function write() { ensureSize(state.size); FIELDS.forEach(k => $(k).value = state[k]); drawChars(); growAll(); updateFree(); }
 
+function setFold(t, button, folded) {
+  t.classList.toggle("fold", folded); button.textContent = folded ? "▼ 펼치기" : "▲ 접기";
+  if (folded) { t.style.height = ""; t.scrollTop = 0; } else grow(t);
+}
+function labeled(title, t, folded, onfold) {
+  const row = el("div", "lbl"), b = el("button");
+  row.append(el("span", null, title), b); setFold(t, b, folded);
+  b.onclick = () => { folded = !t.classList.contains("fold"); setFold(t, b, folded); onfold(folded); };
+  t.addEventListener("focus", () => { if (t.classList.contains("fold")) { setFold(t, b, false); onfold(false); } });
+  return row;
+}
+function initFolds() {
+  const folds = readJSON("nai_folds", {});
+  document.querySelectorAll("[data-fold]").forEach(b => {
+    const key = b.dataset.fold, t = $(key);
+    const set = v => { setFold(t, b, v); folds[key] = v; try { local.set("nai_folds", JSON.stringify(folds)); } catch (e) {} };
+    setFold(t, b, !!folds[key]);
+    b.onclick = () => set(!t.classList.contains("fold"));
+    t.addEventListener("focus", () => { if (t.classList.contains("fold")) set(false); });
+  });
+}
 function area(value, holder, onchange) {
   const t = el("textarea", "small"); t.value = value; t.placeholder = holder;
   t.oninput = () => { onchange(t.value); grow(t); changed(); };
@@ -377,8 +434,9 @@ function drawChars() {
     const del = el("button", null, "삭제"); del.style.marginLeft = "6px";
     del.onclick = () => { if (del.textContent === "삭제") { del.textContent = "한 번 더"; return; } state.characters.splice(i, 1); redrawChars(); };
     right.append(on, del); head.appendChild(right);
-    card.append(head, area(c.prompt, "girl, silver hair, ...", v => c.prompt = v),
-      el("label", null, "캐릭터 네거티브"), area(c.negative, "", v => c.negative = v));
+    const p = area(c.prompt, "girl, silver hair, ...", v => c.prompt = v), n = area(c.negative, "", v => c.negative = v);
+    card.append(head, labeled("캐릭터 프롬프트", p, !!c.foldP, v => { c.foldP = v; changed(); }), p,
+      labeled("캐릭터 네거티브", n, !!c.foldN, v => { c.foldN = v; changed(); }), n);
     const row = el("div", "row");
     [["x", "가로 위치 (1 왼쪽)"], ["y", "세로 위치 (1 위)"]].forEach(([key, title]) => {
       const col = el("div"), s = el("select");
@@ -463,12 +521,20 @@ async function refreshAccount() {
 }
 $("refresh").onclick = () => { if (!local.get(TOKEN_KEY)) toast("토큰을 먼저 저장하세요"); else refreshAccount(); };
 
+// NovelAI 가격식 (V5는 1.5배). 원본 이미지가 있으면 강도만큼 비례
+function estimate(w, h, steps, v5, strength) {
+  const r = Math.max(w * h, 65536);
+  let n = Math.ceil(2.951823174884865e-6 * r + 5.753298233447344e-7 * r * steps);
+  if (v5) n = Math.ceil(n * 1.5);
+  return Math.max(Math.ceil(n * strength), 2);
+}
 // 반환값: true 무료, false Anlas 사용, null 확인 불가
 function updateFree() {
   const [w, h] = $("size").value.split("x").map(Number), v5 = $("model").value.indexOf("diffusion-5") > 0;
   let free = null, why = "무료 여부를 확인할 수 없어요";
   const reasons = [];
   if (i2i) reasons.push("img2img");
+  if (ip) reasons.push("인페인트");
   if (Number($("steps").value) > 28) reasons.push("28스텝 초과");
   if (w * h > 1048576) reasons.push("큰 크기");
   if (account && account.tier !== undefined) {
@@ -477,14 +543,26 @@ function updateFree() {
   }
   if (reasons.length) { free = false; why = "⚠ Anlas 사용: " + reasons.join(", "); }
   else if (account && account.tier === 3) { free = true; why = v5 ? "✅ 무료 조건 (V5 한도에서 차감)" : "✅ 무료 조건 (Opus)"; }
+  const count = Number($("count").value) || 1;
+  const strength = ip ? Number($("ipStrength").value) : i2i ? Number($("strength").value) : 1;
+  const cost = estimate(w, h, Number($("steps").value) || 0, v5, strength) * count;
+  let tag;
+  if (free === true) { tag = "0 Anlas"; why += " · 예상 0 Anlas"; }
+  else if (free === false) {
+    // 인페인트는 무료인 경우도 있어 '최대'로 표시
+    const onlyInpaint = reasons.length === 1 && ip;
+    tag = (onlyInpaint ? "최대 " : "약 ") + cost + " Anlas";
+    why += " · 예상 " + tag + (count > 1 ? " (" + count + "장)" : "");
+  } else { tag = "약 " + cost + " Anlas?"; why += " (유료라면 약 " + cost + " Anlas)"; }
   $("freeinfo").textContent = why;
   $("freeinfo").className = "note" + (free === false ? " warn" : "");
-  if (!busy) $("go").textContent = free === false ? "✨ 생성 (Anlas 사용)" : "✨ 생성하기";
+  if (!busy) $("go").textContent = "✨ 생성 · " + tag;
   return free;
 }
 
 // ---------- img2img ----------
 function setI2i(id) {
+  if (ip) clearInpaint();
   i2i = id; const m = recs.get(id).meta;
   $("i2iThumb").src = thumbOf(id); $("i2i").hidden = false;
   if (m && [...$("size").options].some(o => o.value === m.width + "x" + m.height)) $("size").value = m.width + "x" + m.height;
@@ -492,7 +570,7 @@ function setI2i(id) {
 }
 function clearI2i() { i2i = null; $("i2i").hidden = true; updateFree(); }
 $("i2iOff").onclick = clearI2i;
-["strength", "noise"].forEach(k => $(k).oninput = () => $(k + "V").textContent = $(k).value);
+["strength", "noise"].forEach(k => $(k).oninput = () => { $(k + "V").textContent = $(k).value; updateFree(); });
 // 원본을 생성 크기에 맞춰 가운데 기준으로 잘라 base64 PNG로 변환
 async function sourceBase64(blob, w, h) {
   const img = await loadImage(blob), k = Math.max(w / img.width, h / img.height);
@@ -520,7 +598,14 @@ function parseForm(v) {
 async function generate(o, token, source) {
   const seed = o.seed === null ? Math.floor(Math.random() * 4294967295) : o.seed;
   const body = buildPayload(o, seed);
-  if (source) {
+  if (source && source.mask) {
+    body.action = "infill";
+    body.model = o.model === "nai-diffusion-5-curated" ? "nai-diffusion-4-5-curated-inpainting" : o.model + "-inpainting";
+    if (body.model.indexOf("diffusion-4") > 0) body.parameters.params_version = 3;
+    Object.assign(body.parameters, { image: source.image, mask: source.mask, strength: 0.7, noise: 0,
+      inpaintImg2ImgStrength: source.strength, add_original_image: true, extra_noise_seed: seed });
+    if (source.strength < 1) body.parameters.img2img = { strength: source.strength, color_correct: true };
+  } else if (source) {
     body.action = "img2img";
     Object.assign(body.parameters, { image: source.image, strength: source.strength, noise: source.noise, extra_noise_seed: seed });
   }
@@ -562,14 +647,14 @@ $("go").onclick = async () => {
     if (!token) throw new Error("아래 토큰 칸에 NovelAI 토큰을 저장하세요");
     const o = parseForm(read()); save();
     total = Number(state.count) || 1;
-    const source = i2i ? { image: await sourceBase64(recs.get(i2i).png, o.width, o.height), strength: Number($("strength").value), noise: Number($("noise").value) } : null;
+    const source = ip ? { image: ip.out.image, mask: ip.out.mask, strength: Number($("ipStrength").value) } : i2i ? { image: await sourceBase64(recs.get(i2i).png, o.width, o.height), strength: Number($("strength").value), noise: Number($("noise").value) } : null;
     for (let n = 0; n < total && !stopping; n++) {
       $("go").textContent = "생성 중 " + (n + 1) + "/" + total;
       $("status").textContent = "앱을 닫거나 다른 앱으로 넘어가지 마세요";
       const one = Object.assign({}, o, { seed: o.seed === null ? null : o.seed + n });
       const r = await generate(one, token, source);
       const id = stamp() + "_" + r.seed + ".png";
-      const meta = Object.assign({}, one, { seed: r.seed }, source ? { strength: source.strength, noise: source.noise } : {});
+      const meta = Object.assign({}, one, { seed: r.seed }, source ? (source.mask ? { inpaint: source.strength } : { strength: source.strength, noise: source.noise }) : {});
       try { await addImage(id, r.png, meta); }
       catch (e) {
         const a = el("a", "filebtn", "저장 실패: 눌러서 이미지 받기");
@@ -906,7 +991,7 @@ $("tokenSave").onclick = () => {
   Object.assign(state, readJSON(SETTINGS_KEY, {}));
   state.characters = (state.characters || []).slice();
   if (local.get(TOKEN_KEY)) $("token").placeholder = TOKEN_SAVED;
-  drawPresets(); write();
+  drawPresets(); write(); initFolds();
   try {
     (await store("readonly", s => s.getAll())).forEach(r => recs.set(r.id, r));
     if (recs.size) showLast([...recs.keys()].sort().pop());
@@ -1026,4 +1111,197 @@ $("readFile").onchange = async function () {
   } catch (e) { toast("읽기 실패: " + e.message); }
 };
 function closeExt() { $("ext").hidden = true; $("ext").textContent = ""; document.body.style.overflow = ""; }
+
+// ---------- 인페인트 편집기 ----------
+// 마스크 선은 원본 이미지 좌표로 저장해서, 이미지를 옮기거나 돌려도 함께 움직임
+let ed = null;                 // 편집 중인 상태
+const pointers = new Map();
+let stroke = null, gesture = null;
+
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const sizeOf = v => v.split("x").map(Number);
+
+function fitted(img, W, H) { return { cx: W / 2, cy: H / 2, s: Math.min(W / img.width, H / img.height), r: 0 }; }
+// 비율을 바꾸면 가운데에서 벗어난 정도와 회전은 유지
+function rebase(e, W, H) {
+  // 새 틀에 "맞춤"했을 때의 배율 비를 써서, 비율을 되돌리면 원래대로 돌아옴
+  const k = fitted(e.img, W, H).s / fitted(e.img, e.W, e.H).s;
+  e.t = { cx: W / 2 + (e.t.cx - e.W / 2) * k, cy: H / 2 + (e.t.cy - e.H / 2) * k, s: e.t.s * k, r: e.t.r };
+  e.W = W; e.H = H;
+}
+function place(ctx, e) {
+  ctx.translate(e.t.cx, e.t.cy); ctx.rotate(e.t.r); ctx.scale(e.t.s, e.t.s); ctx.translate(-e.img.width / 2, -e.img.height / 2);
+}
+function toImage(e, p) {
+  const dx = p.x - e.t.cx, dy = p.y - e.t.cy, c = Math.cos(-e.t.r), s = Math.sin(-e.t.r);
+  return { x: (dx * c - dy * s) / e.t.s + e.img.width / 2, y: (dx * s + dy * c) / e.t.s + e.img.height / 2 };
+}
+function paintStroke(ctx, st) {
+  ctx.save();
+  ctx.globalCompositeOperation = st.erase ? "destination-out" : "source-over";
+  ctx.strokeStyle = ctx.fillStyle = "#ff2d55";
+  ctx.lineWidth = st.r * 2; ctx.lineCap = ctx.lineJoin = "round";
+  ctx.beginPath();
+  if (st.pts.length === 1) { ctx.arc(st.pts[0].x, st.pts[0].y, st.r, 0, Math.PI * 2); ctx.fill(); }
+  else { st.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke(); }
+  ctx.restore();
+}
+function redrawMask(e) {
+  const ctx = e.mask.getContext("2d"); ctx.clearRect(0, 0, e.mask.width, e.mask.height);
+  e.strokes.forEach(st => paintStroke(ctx, st));
+}
+function render() {
+  if (!ed) return;
+  const c = $("edCanvas"), ctx = c.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+  ctx.save(); place(ctx, ed); ctx.drawImage(ed.img, 0, 0); ctx.globalAlpha = 0.55; ctx.drawImage(ed.mask, 0, 0); ctx.restore();
+}
+function layout() {
+  if (!ed) return;
+  const c = $("edCanvas"), box = $("edStage").getBoundingClientRect();
+  c.width = ed.W; c.height = ed.H;
+  const k = Math.min((box.width - 16) / ed.W, (box.height - 16) / ed.H);
+  c.style.width = ed.W * k + "px"; c.style.height = ed.H * k + "px";
+  render();
+}
+window.addEventListener("resize", layout);
+
+// 생성 크기에 맞춘 원본 PNG와 흑백 마스크(8px 단위)
+function exportInpaint(e) {
+  const { W, H } = e;
+  const img = canvas(W, H), g = img.getContext("2d");
+  g.fillStyle = "#808080"; g.fillRect(0, 0, W, H);
+  g.save(); place(g, e); g.drawImage(e.img, 0, 0); g.restore();
+  const paint = canvas(W, H), pg = paint.getContext("2d");
+  pg.save(); place(pg, e); pg.drawImage(e.mask, 0, 0); pg.restore();
+  const cover = canvas(W, H), cg = cover.getContext("2d");
+  cg.save(); place(cg, e); cg.fillRect(0, 0, e.img.width, e.img.height); cg.restore();
+  const painted = pg.getImageData(0, 0, W, H).data, covered = cg.getImageData(0, 0, W, H).data;
+  const mask = canvas(W, H), mg = mask.getContext("2d");
+  mg.fillStyle = "#000"; mg.fillRect(0, 0, W, H); mg.fillStyle = "#fff";
+  let blocks = 0;
+  for (let by = 0; by < H; by += 8) for (let bx = 0; bx < W; bx += 8) {
+    let on = false;
+    for (let y = by; y < by + 8 && y < H && !on; y++) for (let x = bx; x < bx + 8 && x < W; x++) {
+      const a = (y * W + x) * 4 + 3;
+      if (painted[a] > 127 || (e.fill && covered[a] < 128)) { on = true; break; }
+    }
+    if (on) { mg.fillRect(bx, by, 8, 8); blocks++; }
+  }
+  const preview = canvas(W, H), v = preview.getContext("2d");
+  v.drawImage(img, 0, 0); v.globalAlpha = 0.55; v.drawImage(paint, 0, 0);
+  return { image: img.toDataURL("image/png").split(",")[1], mask: mask.toDataURL("image/png").split(",")[1], preview: preview.toDataURL("image/jpeg", 0.8), blocks };
+}
+
+function edSizes() {
+  const s = $("edSize"); s.textContent = "";
+  [...$("size").options].forEach(o => { const e = el("option", null, o.textContent); e.value = o.value; s.appendChild(e); });
+}
+function openEditor(e) {
+  ed = e; pointers.clear(); stroke = gesture = null;
+  edSizes(); $("edSize").value = e.W + "x" + e.H; $("edFill").checked = e.fill;
+  setTool(false);
+  $("editor").hidden = false; document.body.style.overflow = "hidden";
+  layout();
+}
+function closeEditor() { $("editor").hidden = true; ed = null; document.body.style.overflow = ""; }
+async function startInpaint(blob) {
+  const img = await loadImage(blob);
+  const [W, H] = sizeOf($("size").value);
+  const e = { img, W, H, t: fitted(img, W, H), strokes: [], mask: canvas(img.width, img.height), fill: true };
+  openEditor(e);
+}
+function copyState(e) { return Object.assign({}, e, { t: Object.assign({}, e.t), strokes: e.strokes.slice(), mask: canvas(e.mask.width, e.mask.height) }); }
+function showInpaint() {
+  $("inpaint").hidden = !ip;
+  if (ip) $("ipThumb").src = ip.out.preview;
+  updateFree();
+}
+function setInpaint(state) {
+  const out = exportInpaint(state);
+  if (!out.blocks) { toast("다시 그릴 부분을 칠해 주세요"); return false; }
+  ip = { state, out };
+  if (typeof clearI2i === "function") clearI2i();
+  ensureSize(state.W + "x" + state.H); $("size").value = state.W + "x" + state.H; save();
+  showInpaint();
+  return true;
+}
+function clearInpaint() { ip = null; showInpaint(); }
+
+let erasing = false;
+function setTool(erase) { erasing = erase; $("edDraw").className = erase ? "" : "on"; $("edErase").className = erase ? "on" : ""; }
+$("edDraw").onclick = () => setTool(false);
+$("edErase").onclick = () => setTool(true);
+$("edUndo").onclick = () => { if (!ed) return; ed.strokes.pop(); redrawMask(ed); render(); };
+$("edClear").onclick = () => { if (!ed) return; ed.strokes = []; redrawMask(ed); render(); };
+$("edFit").onclick = () => { ed.t = fitted(ed.img, ed.W, ed.H); render(); };
+$("edFill").onchange = () => ed.fill = $("edFill").checked;
+$("edSize").onchange = () => { const [W, H] = sizeOf($("edSize").value); rebase(ed, W, H); layout(); };
+$("edCancel").onclick = closeEditor;
+$("edDone").onclick = () => { if (setInpaint(ed)) { closeEditor(); tab("make"); toast("인페인트 영역을 지정했어요"); } };
+$("ipOff").onclick = clearInpaint;
+$("ipEdit").onclick = () => { const e = copyState(ip.state); redrawMask(e); openEditor(e); };
+$("ipStrength").oninput = () => { $("ipStrengthV").textContent = $("ipStrength").value; updateFree(); };
+$("size").addEventListener("change", () => {
+  if (!ip) return;
+  const [W, H] = sizeOf($("size").value), s = copyState(ip.state);
+  redrawMask(s); rebase(s, W, H);
+  setInpaint(s);
+});
+$("ipFile").onclick = () => $("ipInput").click();
+$("ipInput").onchange = async function () {
+  const f = this.files[0]; this.value = "";
+  if (f) try { await startInpaint(f); } catch (e) { toast("이미지를 열지 못했어요"); }
+};
+$("vIp").onclick = async () => { const blob = recs.get(current).png; close(); tab("make"); await startInpaint(blob); };
+
+// 손가락 1개: 그리기 / 2개: 이동·확대·축소·회전
+const at = e => { const c = $("edCanvas"), r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * c.width / r.width, y: (e.clientY - r.top) * c.height / r.height }; };
+function measure() {
+  const [a, b] = [...pointers.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x) };
+}
+const stage = $("edStage");
+stage.addEventListener("pointerdown", e => {
+  if (!ed) return;
+  e.preventDefault();
+  try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+  pointers.set(e.pointerId, at(e));
+  if (pointers.size === 1 && !gesture) {
+    const [W] = [ed.W], shown = $("edCanvas").getBoundingClientRect().width;
+    const radius = Number($("edBrush").value) / 2 * (W / shown) / ed.t.s;
+    stroke = { id: e.pointerId, erase: erasing, r: radius, pts: [toImage(ed, at(e))] };
+    ed.strokes.push(stroke); paintStroke(ed.mask.getContext("2d"), stroke); render();
+  } else if (pointers.size === 2) {
+    // 두 번째 손가락이 닿으면 방금 시작한 선은 취소
+    if (stroke) { ed.strokes.pop(); stroke = null; redrawMask(ed); render(); }
+    gesture = measure();
+  }
+});
+stage.addEventListener("pointermove", e => {
+  if (!ed || !pointers.has(e.pointerId)) return;
+  e.preventDefault();
+  pointers.set(e.pointerId, at(e));
+  if (gesture && pointers.size >= 2) {
+    const m = measure(), k = gesture.d > 0 ? m.d / gesture.d : 1, turn = m.a - gesture.a;
+    const c = Math.cos(turn), s = Math.sin(turn), dx = ed.t.cx - gesture.x, dy = ed.t.cy - gesture.y;
+    const scale = Math.max(0.05, Math.min(20, ed.t.s * k)), real = scale / ed.t.s;
+    ed.t = { cx: m.x + (dx * c - dy * s) * real, cy: m.y + (dx * s + dy * c) * real, s: scale, r: ed.t.r + turn };
+    gesture = m; render();
+  } else if (stroke && stroke.id === e.pointerId) {
+    const p = toImage(ed, at(e)), prev = stroke.pts[stroke.pts.length - 1];
+    stroke.pts.push(p);
+    paintStroke(ed.mask.getContext("2d"), { pts: [prev, p], r: stroke.r, erase: stroke.erase });
+    render();
+  }
+});
+function pointerEnd(e) {
+  if (!pointers.delete(e.pointerId)) return;
+  if (stroke && stroke.id === e.pointerId) stroke = null;
+  if (pointers.size < 2 && pointers.size === 0) gesture = null;
+}
+stage.addEventListener("pointerup", pointerEnd);
+stage.addEventListener("pointercancel", pointerEnd);
+// iOS Safari의 페이지 확대 동작이 편집 조작과 겹치지 않게 함
+$("editor").addEventListener("gesturestart", e => e.preventDefault());
 </script></body></html>
