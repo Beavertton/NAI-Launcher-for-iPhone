@@ -1,0 +1,878 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>NAI Launcher</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src https://image.novelai.net 'self'; manifest-src 'self'; worker-src 'self'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NAI">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{--bg:#f4f5f8;--card:#fff;--fg:#17181c;--sub:#6b6f7a;--line:#d9dbe2;--accent:#4f46e5}
+@media(prefers-color-scheme:dark){:root{--bg:#101014;--card:#1c1c22;--fg:#f2f2f5;--sub:#9a9ca8;--line:#34343e;--accent:#6366f1}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,sans-serif;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:6px;height:calc(60px + env(safe-area-inset-bottom));padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+nav button{flex:1}
+button,select,input,textarea{font:16px -apple-system,sans-serif;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+main{padding:calc(12px + env(safe-area-inset-top)) 12px 220px}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--bg);z-index:4}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
+.card textarea,.card select,.card input{background:var(--bg);width:100%}
+label{display:block;font-size:13px;color:var(--sub);margin:8px 0 4px}
+label:first-child{margin-top:0}
+textarea{display:block;resize:none;overflow:hidden;min-height:96px;line-height:1.4}
+textarea.small{min-height:52px}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.head button{padding:6px 10px;font-size:14px}
+#addchar{width:100%;margin-bottom:12px}
+#last{display:block;width:100%;border-radius:12px;margin-bottom:12px}
+#bottom{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:5;padding:8px 12px;background:var(--bg);border-top:1px solid var(--line)}
+#go{width:100%;background:var(--accent);border:0;color:#fff;font-weight:700;padding:14px}
+#go:disabled{opacity:.5}
+#status{font-size:13px;color:var(--sub);margin-bottom:6px;white-space:pre-wrap;word-break:break-all;max-height:64px;overflow:auto}
+#filters{display:flex;gap:8px;margin-bottom:10px}#filters button{flex:1}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.cell{position:relative;aspect-ratio:1;background:var(--card);border-radius:8px;overflow:hidden}
+.cell img{width:100%;height:100%;object-fit:cover;display:block}
+.cell span{position:absolute;right:6px;top:4px;color:#ffd54a;text-shadow:0 0 4px #000}
+#empty{text-align:center;color:var(--sub);padding:40px 0}
+#more{width:100%;margin-top:10px}
+#viewer{position:fixed;inset:0;z-index:20;background:#000;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#full{width:100%;height:100%;object-fit:contain;display:block;-webkit-touch-callout:none}
+#bar{position:absolute;left:10px;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:8px;border-radius:16px;background:rgba(30,30,36,.66);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#bar button{flex:1 1 auto;white-space:nowrap;background:transparent;border:0;color:#fff;padding:8px 1px;font-size:12px}
+#hint{position:absolute;left:0;right:0;top:calc(12px + env(safe-area-inset-top));text-align:center;font-size:13px;color:#fff;text-shadow:0 0 6px #000}
+#sheet{position:absolute;left:0;right:0;bottom:0;max-height:80%;overflow-y:auto;background:var(--card);color:var(--fg);border-radius:18px 18px 0 0;padding:8px 14px calc(16px + env(safe-area-inset-bottom));touch-action:pan-y;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+#grip{text-align:center;color:var(--sub);padding:4px 0 8px;touch-action:none}
+.meta{font-size:14px;white-space:pre-wrap;word-break:break-word;background:var(--bg);border-radius:8px;padding:8px}
+#picks{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#picks button{font-size:14px;padding:8px 12px}
+.wide{width:100%;margin-top:6px}
+#toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);z-index:40;background:rgba(20,20,24,.9);color:#fff;border-radius:20px;padding:8px 16px;font-size:14px;max-width:90%}
+.inline{display:flex;gap:8px;margin-top:8px}.inline>*{flex:1;min-width:0}
+#meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+#meter div{height:100%;background:var(--accent);width:0}
+.note{font-size:13px;color:var(--sub);margin-top:4px}
+.warn{color:#e5940b}
+#gorow{display:flex;gap:8px}#gorow select{width:92px}#gorow button{flex:1}
+#stop{background:#b91c1c;color:#fff;border:0}
+#go{width:auto}
+#i2iThumb{width:96px;border-radius:8px;display:block}
+input[type=range]{width:100%;padding:0;border:0;background:transparent}
+#search{width:100%;margin-bottom:10px}
+#gtools{display:flex;gap:8px;margin-bottom:10px}#gtools button{flex:1;font-size:14px}
+.cell.sel{outline:3px solid var(--accent);outline-offset:-3px}
+.cell.sel::after{content:"✓";position:absolute;left:6px;bottom:6px;width:24px;height:24px;border-radius:12px;background:var(--accent);color:#fff;text-align:center;line-height:24px}
+#selbar{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:6px;padding:8px 12px;background:var(--bg);border-top:1px solid var(--line)}
+#selbar button{flex:1;font-size:13px;padding:10px 2px}
+#viewer{overflow:hidden}
+#track{position:absolute;inset:0;will-change:transform}
+#track img{position:absolute;top:0;width:100%;height:100%;object-fit:contain;-webkit-touch-callout:none}
+#prevImg{left:-100%}#full{left:0}#nextImg{left:100%}
+#track.anim{transition:transform .25s ease-out}
+.filebtn{display:block;text-align:center;text-decoration:none;color:#fff;background:var(--accent);border-radius:10px;padding:10px;margin-top:8px}
+#toast{width:max-content}
+</style></head><body>
+<main id="make">
+ <div class="card">
+  <div class="head"><b id="anlas">Anlas —</b><button id="refresh">새로고침</button></div>
+  <div id="meter"><div></div></div>
+  <div class="note" id="allowance">토큰을 저장하면 잔액과 V5 무료 한도를 보여줘요</div>
+  <div class="note" id="freeinfo"></div>
+ </div>
+ <img id="last" hidden>
+ <div class="card" id="i2i" hidden>
+  <div class="head"><b>img2img 원본</b><button id="i2iOff">해제</button></div>
+  <img id="i2iThumb">
+  <label>강도 <span id="strengthV">0.7</span> (높을수록 많이 바뀜)</label><input id="strength" type="range" min="0.01" max="0.99" step="0.01" value="0.7">
+  <label>노이즈 <span id="noiseV">0</span></label><input id="noise" type="range" min="0" max="0.99" step="0.01" value="0">
+ </div>
+ <div class="card"><label>프리셋 (프롬프트·네거티브·캐릭터)</label><select id="preset"></select>
+  <div class="inline"><button id="presetLoad">불러오기</button><button id="presetDel">삭제</button></div>
+  <div class="inline"><input id="presetName" placeholder="새 프리셋 이름"><button id="presetSave">저장</button></div></div>
+ <div class="card"><label>프롬프트</label><textarea id="prompt" placeholder="1girl, ..."></textarea>
+  <label>네거티브 프롬프트</label><textarea id="negative" class="small"></textarea></div>
+ <div id="chars"></div>
+ <button id="addchar">＋ 캐릭터 추가</button>
+ <div class="card">
+  <label>모델</label><select id="model">
+   <option value="nai-diffusion-4-5-full">V4.5 Full</option><option value="nai-diffusion-4-5-curated">V4.5 Curated</option>
+   <option value="nai-diffusion-5-full">V5 Full</option><option value="nai-diffusion-5-curated">V5 Curated</option></select>
+  <label>크기</label><select id="size"><option value="832x1216">세로 832×1216</option><option value="1216x832">가로 1216×832</option><option value="1024x1024">정사각 1024×1024</option></select>
+  <div class="row"><div><label>스텝</label><input id="steps" type="number" inputmode="numeric"></div>
+  <div><label>가이던스</label><input id="scale" type="number" inputmode="decimal" step="0.1"></div></div>
+  <label>시드 (비우면 랜덤, 연속 생성은 1씩 증가)</label><input id="seed" type="number" inputmode="numeric">
+ </div>
+ <div class="card"><label>NovelAI Persistent API 토큰 (이 기기에만 저장)</label>
+  <input id="token" type="password" placeholder="pst-..." autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="tokenSave" class="wide">토큰 저장</button></div>
+ <div class="card"><label>백업 (이미지·즐겨찾기·프리셋·설정, 토큰 제외)</label>
+  <div class="inline"><button id="backup">백업 만들기</button><button id="restore">백업 복원</button></div>
+  <div id="backupOut"></div><input id="restoreFile" type="file" hidden></div>
+</main>
+<main id="gallery" hidden>
+ <div id="filters"><button id="fAll" class="on">전체</button><button id="fFav">★ 즐겨찾기</button></div>
+ <input id="search" type="search" placeholder="프롬프트 검색">
+ <div id="gtools"><button id="select">☑ 선택</button><button id="import">⬆ 가져오기</button><input id="importFile" type="file" multiple hidden></div>
+ <div id="grid"></div><div id="empty" hidden></div><button id="more" class="wide" hidden>더 보기</button>
+</main>
+<div id="selbar" hidden><button id="selAll">모두</button><button id="selFav">★ 즐겨찾기</button><button id="selExport">내보내기</button><button id="selDel">삭제</button></div>
+<div id="bottom"><div id="status"></div><div id="gorow"><select id="count"></select><button id="go">✨ 생성하기</button><button id="stop" hidden>중지</button></div></div>
+<nav><button id="tabMake" class="on">✏️ 생성</button><button id="tabGallery">🖼 갤러리</button></nav>
+<div id="viewer" hidden>
+ <div id="track"><img id="prevImg" alt=""><img id="full" alt=""><img id="nextImg" alt=""></div>
+ <div id="hint">좌우: 이동 · 위: 메타데이터</div>
+ <div id="bar" hidden><button id="vBack">← 뒤로</button><button id="vFav">☆ 즐겨찾기</button><button id="vSave">⬇ 저장</button><button id="vInfo">ⓘ 정보</button><button id="vI2i">🎨 i2i</button><button id="vDel">삭제</button></div>
+ <div id="sheet" hidden></div>
+</div>
+<div id="toast" hidden></div>
+<script>
+function inflateRaw(src) {
+  let pos = 0, bit = 0, cnt = 0;
+  const out = [];
+  function bits(n) {
+    while (cnt < n) {
+      if (pos >= src.length) throw new Error("압축 데이터가 잘렸어요");
+      bit |= (src[pos++] & 255) << cnt; cnt += 8;
+    }
+    const v = bit & ((1 << n) - 1);
+    bit >>>= n; cnt -= n;
+    return v;
+  }
+  function tree(lens) {
+    const count = new Array(16).fill(0), sym = [];
+    for (const l of lens) if (l) count[l]++;
+    const off = [0, 0];
+    for (let i = 1; i < 15; i++) off[i + 1] = off[i] + count[i];
+    lens.forEach((l, s) => { if (l) sym[off[l]++] = s; });
+    return { count, sym };
+  }
+  function decode(t) {
+    let code = 0, first = 0, index = 0;
+    for (let len = 1; len < 16; len++) {
+      code |= bits(1);
+      const c = t.count[len];
+      if (code - first < c) return t.sym[index + code - first];
+      index += c; first = (first + c) << 1; code <<= 1;
+    }
+    throw new Error("압축 해제 실패");
+  }
+  const LB = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+  const LE = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DB = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+  const DE = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  let last = 0;
+  do {
+    last = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      bit = 0; cnt = 0;
+      const len = (src[pos] & 255) | ((src[pos + 1] & 255) << 8);
+      pos += 4;
+      for (let i = 0; i < len; i++) out.push(src[pos++] & 255);
+      continue;
+    }
+    if (type === 3) throw new Error("압축 해제 실패");
+    let lit, dist;
+    if (type === 1) {
+      const l = [];
+      for (let i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+      lit = tree(l); dist = tree(new Array(30).fill(5));
+    } else {
+      const hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4;
+      const order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+      const cl = new Array(19).fill(0);
+      for (let i = 0; i < hc; i++) cl[order[i]] = bits(3);
+      const ct = tree(cl), lens = [];
+      while (lens.length < hl + hd) {
+        const s = decode(ct);
+        if (s < 16) { lens.push(s); continue; }
+        let v = 0, n;
+        if (s === 16) { v = lens[lens.length - 1]; n = 3 + bits(2); }
+        else if (s === 17) n = 3 + bits(3);
+        else n = 11 + bits(7);
+        while (n--) lens.push(v);
+      }
+      lit = tree(lens.slice(0, hl)); dist = tree(lens.slice(hl));
+    }
+    for (;;) {
+      let s = decode(lit);
+      if (s === 256) break;
+      if (s < 256) { out.push(s); continue; }
+      s -= 257;
+      const len = LB[s] + bits(LE[s]);
+      const d = decode(dist);
+      let from = out.length - DB[d] - bits(DE[d]);
+      for (let i = 0; i < len; i++) out.push(out[from++]);
+    }
+  } while (!last);
+  return out;
+}
+
+function firstFileInZip(b) {
+  const u16 = p => (b[p] & 255) | ((b[p + 1] & 255) << 8);
+  const u32 = p => (u16(p) | (u16(p + 2) << 16)) >>> 0;
+  for (let e = b.length - 22; e >= 0; e--) {
+    if (u32(e) !== 0x06054b50) continue;
+    const c = u32(e + 16);
+    const method = u16(c + 10), size = u32(c + 20), local = u32(c + 42);
+    const start = local + 30 + u16(local + 26) + u16(local + 28);
+    const body = b.slice(start, start + size);
+    if (method === 0) return body;
+    if (method === 8) return inflateRaw(body);
+    throw new Error("지원하지 않는 압축 방식: " + method);
+  }
+  throw new Error("응답이 ZIP 형식이 아니에요");
+}
+
+function buildPayload(o, seed) {
+  const v5 = o.model.startsWith("nai-diffusion-5");
+  const chars = o.characters || [];
+  const useCoords = chars.some(c => c.x !== null);
+  const caption = (text, key) => ({
+    base_caption: text,
+    char_captions: chars.map(c => ({
+      char_caption: c[key],
+      centers: [{ x: c.x === null ? 0.5 : c.x, y: c.y === null ? 0.5 : c.y }]
+    }))
+  });
+  return {
+    input: o.prompt,
+    model: o.model,
+    action: "generate",
+    parameters: {
+      params_version: v5 ? 4 : 3,
+      width: o.width, height: o.height,
+      steps: o.steps, scale: o.scale, seed: seed,
+      sampler: "k_euler_ancestral",
+      noise_schedule: "karras",
+      cfg_rescale: 0,
+      n_samples: 1,
+      qualityToggle: false,
+      legacy: false,
+      prompt: o.prompt,
+      negative_prompt: o.negative,
+      v4_prompt: { caption: caption(o.prompt, "prompt"), use_coords: useCoords, use_order: true },
+      v4_negative_prompt: { caption: caption(o.negative, "negative"), legacy_uc: false }
+    }
+  };
+}
+
+const MODELS_DEFAULT = "nai-diffusion-4-5-full";
+const DEFAULTS = { prompt: "", negative: "", model: MODELS_DEFAULT, size: "832x1216", steps: "28", scale: "5", seed: "", characters: [] };
+var $ = id => document.getElementById(id);
+const HOST = "https://image.novelai.net";
+const TOKEN_KEY = "nai_persistent_token", SETTINGS_KEY = "nai_settings", PRESET_KEY = "nai_presets";
+const FIELDS = ["prompt", "negative", "model", "size", "steps", "scale", "seed", "count"];
+const POS = [["", "자동"], ["0.1", "1"], ["0.3", "2"], ["0.5", "3"], ["0.7", "4"], ["0.9", "5"]];
+window.onerror = m => toast("오류: " + m);
+window.onunhandledrejection = e => toast("오류: " + (e.reason && e.reason.message || e.reason));
+
+const local = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { localStorage.setItem(k, v); }
+};
+function readJSON(k, fallback) { try { return JSON.parse(local.get(k)) || fallback; } catch (e) { return fallback; } }
+
+let state = Object.assign({ count: "1" }, DEFAULTS), current = null, i2i = null, account = null;
+let filtered = [], shown = 0, favOnly = false, selecting = false, busy = false, stopping = false, lastId = null;
+const selected = new Set(), recs = new Map(), urls = {}, thumbUrls = {};
+
+// ---------- 저장소 ----------
+let dbPromise = null;
+function db() {
+  if (!dbPromise) dbPromise = new Promise((ok, no) => {
+    const r = indexedDB.open("nai-launcher", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("images", { keyPath: "id" });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => { dbPromise = null; no(r.error); };
+  });
+  return dbPromise;
+}
+async function store(mode, fn) {
+  const d = await db();
+  return new Promise((ok, no) => {
+    const t = d.transaction("images", mode);
+    const r = fn(t.objectStore("images"));
+    t.oncomplete = () => ok(r && r.result);
+    t.onabort = t.onerror = () => no(t.error || new Error("저장 공간 오류"));
+  });
+}
+async function putRec(rec) { await store("readwrite", s => s.put(rec)); recs.set(rec.id, rec); }
+async function deleteRecs(ids) {
+  await store("readwrite", s => { ids.forEach(id => s.delete(id)); });
+  ids.forEach(id => {
+    recs.delete(id); selected.delete(id);
+    [urls, thumbUrls].forEach(m => { if (m[id]) { URL.revokeObjectURL(m[id]); delete m[id]; } });
+    if (lastId === id) { lastId = null; $("last").hidden = true; }
+    if (i2i === id) clearI2i();
+  });
+}
+const urlOf = id => urls[id] || (urls[id] = URL.createObjectURL(recs.get(id).png));
+const thumbOf = id => thumbUrls[id] || (thumbUrls[id] = URL.createObjectURL(recs.get(id).thumb));
+const fileOf = id => new File([recs.get(id).png], id.replace("/", "_"), { type: "image/png" });
+
+async function loadImage(blob) {
+  const url = URL.createObjectURL(blob);
+  try { const img = new Image(); img.src = url; await img.decode(); return img; }
+  finally { URL.revokeObjectURL(url); }
+}
+async function addImage(id, png, meta, fav) {
+  const img = await loadImage(png);
+  const k = Math.min(1, 240 / Math.min(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  const thumb = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.85));
+  await putRec({ id, png, thumb, meta, fav: !!fav });
+}
+
+// ---------- 입력 화면 ----------
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function grow(t) { if (!t.offsetParent) return; const y = window.scrollY; t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px"; window.scrollTo(0, y); }
+function growAll() { document.querySelectorAll("textarea").forEach(grow); }
+function read() { FIELDS.forEach(k => state[k] = $(k).value); return state; }
+let saveTimer = null;
+function save() { try { local.set(SETTINGS_KEY, JSON.stringify(read())); } catch (e) {} }
+function changed() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); updateFree(); }
+function write() { FIELDS.forEach(k => $(k).value = state[k]); drawChars(); growAll(); updateFree(); }
+
+function area(value, holder, onchange) {
+  const t = el("textarea", "small"); t.value = value; t.placeholder = holder;
+  t.oninput = () => { onchange(t.value); grow(t); changed(); };
+  return t;
+}
+function redrawChars() { drawChars(); growAll(); changed(); }
+function drawChars() {
+  const box = $("chars"); box.textContent = "";
+  state.characters.forEach((c, i) => {
+    const card = el("div", "card"), head = el("div", "head"), right = el("div");
+    head.appendChild(el("b", null, "캐릭터 " + (i + 1)));
+    const on = el("button", c.on ? "on" : "", c.on ? "사용" : "꺼짐");
+    on.onclick = () => { c.on = !c.on; redrawChars(); };
+    const del = el("button", null, "삭제"); del.style.marginLeft = "6px";
+    del.onclick = () => { if (del.textContent === "삭제") { del.textContent = "한 번 더"; return; } state.characters.splice(i, 1); redrawChars(); };
+    right.append(on, del); head.appendChild(right);
+    card.append(head, area(c.prompt, "girl, silver hair, ...", v => c.prompt = v),
+      el("label", null, "캐릭터 네거티브"), area(c.negative, "", v => c.negative = v));
+    const row = el("div", "row");
+    [["x", "가로 위치 (1 왼쪽)"], ["y", "세로 위치 (1 위)"]].forEach(([key, title]) => {
+      const col = el("div"), s = el("select");
+      POS.forEach(o => { const e = el("option", null, o[1]); e.value = o[0]; s.appendChild(e); });
+      s.value = c[key] === null ? "" : String(c[key]);
+      s.onchange = () => { c[key] = s.value === "" ? null : Number(s.value); changed(); };
+      col.append(el("label", null, title), s); row.appendChild(col);
+    });
+    card.appendChild(row); box.appendChild(card);
+  });
+  $("addchar").hidden = state.characters.length >= 6;
+}
+$("addchar").onclick = () => { state.characters.push({ on: true, prompt: "", negative: "", x: null, y: null }); redrawChars(); };
+FIELDS.forEach(k => {
+  $(k).addEventListener("input", function () { if (this.tagName === "TEXTAREA") grow(this); changed(); });
+  $(k).addEventListener("change", changed);
+});
+$("model").addEventListener("change", function () {
+  const v5 = this.value.indexOf("diffusion-5") > 0;
+  $("steps").value = v5 ? 23 : 28; $("scale").value = v5 ? 7 : 5; changed();
+});
+for (let i = 1; i <= 20; i++) { const o = el("option", null, i + "장"); o.value = i; $("count").appendChild(o); }
+
+// ---------- 프리셋 ----------
+function drawPresets(pick) {
+  const list = readJSON(PRESET_KEY, []), s = $("preset"); s.textContent = "";
+  if (!list.length) s.appendChild(el("option", null, "저장한 프리셋 없음"));
+  list.forEach((p, i) => { const o = el("option", null, p.name); o.value = i; s.appendChild(o); });
+  if (pick !== undefined) s.value = pick;
+  $("presetDel").textContent = "삭제";
+}
+$("presetSave").onclick = () => {
+  const name = $("presetName").value.trim();
+  if (!name) { toast("프리셋 이름을 입력하세요"); return; }
+  read();
+  const list = readJSON(PRESET_KEY, []);
+  const item = { name, prompt: state.prompt, negative: state.negative, characters: state.characters };
+  let i = list.findIndex(p => p.name === name);
+  if (i < 0) i = list.push(item) - 1; else list[i] = item;
+  local.set(PRESET_KEY, JSON.stringify(list)); $("presetName").value = ""; drawPresets(i); toast("프리셋을 저장했어요");
+};
+$("presetLoad").onclick = () => {
+  const p = readJSON(PRESET_KEY, [])[$("preset").value];
+  if (!p) return;
+  read();
+  Object.assign(state, { prompt: p.prompt, negative: p.negative, characters: p.characters.map(c => Object.assign({}, c)) });
+  write(); save(); toast("불러왔어요");
+};
+$("preset").onchange = () => $("presetDel").textContent = "삭제";
+$("presetDel").onclick = function () {
+  const list = readJSON(PRESET_KEY, []), i = $("preset").value;
+  if (!list[i]) return;
+  if (this.textContent === "삭제") { this.textContent = "한 번 더"; return; }
+  list.splice(i, 1); local.set(PRESET_KEY, JSON.stringify(list)); drawPresets();
+};
+
+// ---------- 잔액과 무료 한도 ----------
+async function refreshAccount() {
+  const token = local.get(TOKEN_KEY);
+  if (!token) return;
+  try {
+    const res = await fetch(HOST + "/user/subscription", { headers: { Authorization: "Bearer " + token } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json(), t = j.trainingStepsLeft;
+    let anlas = null;
+    if (typeof t === "number") anlas = t;
+    else if (t) anlas = (t.fixedTrainingStepsLeft || 0) + (t.purchasedTrainingSteps || 0);
+    const u = j.usage || {};
+    account = { anlas, tier: j.tier, active: j.active, percent: typeof u.percent === "number" ? u.percent : null, negative: !!u.isNegative };
+    $("anlas").textContent = "Anlas " + (anlas === null ? "—" : anlas.toLocaleString());
+    const p = account.percent;
+    $("meter").firstChild.style.width = p === null ? "0" : Math.max(0, Math.min(100, p)) + "%";
+    $("allowance").textContent = p === null ? "V5 무료 한도 정보가 없어요" :
+      account.negative ? "V5 무료 한도를 다 썼어요" : "V5 무료 한도 잔량 약 " + p + "%";
+  } catch (e) {
+    account = null;
+    $("anlas").textContent = "Anlas —";
+    $("allowance").textContent = "잔액 조회 실패: " + e.message;
+  }
+  updateFree();
+}
+$("refresh").onclick = () => { if (!local.get(TOKEN_KEY)) toast("토큰을 먼저 저장하세요"); else refreshAccount(); };
+
+// 반환값: true 무료, false Anlas 사용, null 확인 불가
+function updateFree() {
+  const [w, h] = $("size").value.split("x").map(Number), v5 = $("model").value.indexOf("diffusion-5") > 0;
+  let free = null, why = "무료 여부를 확인할 수 없어요";
+  const reasons = [];
+  if (i2i) reasons.push("img2img");
+  if (Number($("steps").value) > 28) reasons.push("28스텝 초과");
+  if (w * h > 1048576) reasons.push("큰 크기");
+  if (account && account.tier !== undefined) {
+    if (account.tier !== 3 || account.active === false) reasons.push("Opus 구독 아님");
+    if (v5 && (account.negative || account.percent === 0)) reasons.push("V5 한도 소진");
+  }
+  if (reasons.length) { free = false; why = "⚠ Anlas 사용: " + reasons.join(", "); }
+  else if (account && account.tier === 3) { free = true; why = v5 ? "✅ 무료 조건 (V5 한도에서 차감)" : "✅ 무료 조건 (Opus)"; }
+  $("freeinfo").textContent = why;
+  $("freeinfo").className = "note" + (free === false ? " warn" : "");
+  if (!busy) $("go").textContent = free === false ? "✨ 생성 (Anlas 사용)" : "✨ 생성하기";
+  return free;
+}
+
+// ---------- img2img ----------
+function setI2i(id) {
+  i2i = id; const m = recs.get(id).meta;
+  $("i2iThumb").src = thumbOf(id); $("i2i").hidden = false;
+  if (m && [...$("size").options].some(o => o.value === m.width + "x" + m.height)) $("size").value = m.width + "x" + m.height;
+  updateFree();
+}
+function clearI2i() { i2i = null; $("i2i").hidden = true; updateFree(); }
+$("i2iOff").onclick = clearI2i;
+["strength", "noise"].forEach(k => $(k).oninput = () => $(k + "V").textContent = $(k).value);
+// 원본을 생성 크기에 맞춰 가운데 기준으로 잘라 base64 PNG로 변환
+async function sourceBase64(blob, w, h) {
+  const img = await loadImage(blob), k = Math.max(w / img.width, h / img.height);
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  c.getContext("2d").drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k);
+  return c.toDataURL("image/png").split(",")[1];
+}
+
+// ---------- 생성 ----------
+function parseForm(v) {
+  const [width, height] = v.size.split("x").map(Number);
+  const o = {
+    prompt: v.prompt.trim(), negative: v.negative.trim(), model: v.model, width, height,
+    steps: Math.round(Number(v.steps)), scale: Number(v.scale),
+    seed: v.seed === "" ? null : Number(v.seed),
+    characters: v.characters.filter(c => c.on && c.prompt.trim())
+      .map(c => ({ prompt: c.prompt.trim(), negative: c.negative.trim(), x: c.x, y: c.y }))
+  };
+  if (!o.prompt) throw new Error("프롬프트를 입력하세요");
+  if (!(o.steps >= 1 && o.steps <= 50)) throw new Error("스텝은 1~50");
+  if (!(o.scale >= 0 && o.scale <= 10)) throw new Error("가이던스는 0~10");
+  if (o.seed !== null && !Number.isInteger(o.seed)) throw new Error("시드는 정수");
+  return o;
+}
+async function generate(o, token, source) {
+  const seed = o.seed === null ? Math.floor(Math.random() * 4294967295) : o.seed;
+  const body = buildPayload(o, seed);
+  if (source) {
+    body.action = "img2img";
+    Object.assign(body.parameters, { image: source.image, strength: source.strength, noise: source.noise, extra_noise_seed: seed });
+  }
+  const abort = new AbortController(), timer = setTimeout(() => abort.abort(), 180000);
+  try {
+    let res;
+    try {
+      res = await fetch(HOST + "/ai/generate-image", {
+        method: "POST", signal: abort.signal,
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+    } catch (e) { throw new Error("NovelAI에 연결하지 못했어요 (" + e.message + ")"); }
+    if (!res.ok) {
+      const hint = { 401: "토큰을 확인하세요", 402: "Anlas 또는 구독을 확인하세요", 429: "잠시 후 다시 시도하세요" }[res.status] || "";
+      throw new Error("HTTP " + res.status + " " + hint + " " + (await res.text()).slice(0, 200));
+    }
+    const zip = new Uint8Array(await res.arrayBuffer());
+    return { seed, png: new Blob([new Uint8Array(firstFileInZip(zip))], { type: "image/png" }) };
+  } finally { clearTimeout(timer); }
+}
+function stamp() {
+  const d = new Date(), p = (n, w) => String(n).padStart(w || 2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "/" +
+    p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + "_" + p(d.getMilliseconds(), 3);
+}
+function showLast(id) { lastId = id; $("last").src = urlOf(id); $("last").hidden = false; }
+$("last").onclick = () => open(lastId);
+$("stop").onclick = () => { stopping = true; $("stop").textContent = "이번 장 후 중지"; };
+
+$("go").onclick = async () => {
+  if (busy) return;
+  let done = 0, total = 1, msg = "";
+  busy = true; stopping = false;
+  $("go").disabled = true; $("stop").hidden = false; $("stop").textContent = "중지";
+  const before = account && account.anlas;
+  try {
+    const token = local.get(TOKEN_KEY);
+    if (!token) throw new Error("아래 토큰 칸에 NovelAI 토큰을 저장하세요");
+    const o = parseForm(read()); save();
+    total = Number(state.count) || 1;
+    const source = i2i ? { image: await sourceBase64(recs.get(i2i).png, o.width, o.height), strength: Number($("strength").value), noise: Number($("noise").value) } : null;
+    for (let n = 0; n < total && !stopping; n++) {
+      $("go").textContent = "생성 중 " + (n + 1) + "/" + total;
+      $("status").textContent = "앱을 닫거나 다른 앱으로 넘어가지 마세요";
+      const one = Object.assign({}, o, { seed: o.seed === null ? null : o.seed + n });
+      const r = await generate(one, token, source);
+      const id = stamp() + "_" + r.seed + ".png";
+      const meta = Object.assign({}, one, { seed: r.seed }, source ? { strength: source.strength, noise: source.noise } : {});
+      try { await addImage(id, r.png, meta); }
+      catch (e) {
+        const a = el("a", "filebtn", "저장 실패: 눌러서 이미지 받기");
+        a.href = URL.createObjectURL(r.png); a.download = r.seed + ".png"; $("make").prepend(a);
+        throw e;
+      }
+      done++; showLast(id);
+      if (!$("gallery").hidden) refreshGrid();
+      if (n + 1 < total && !stopping) await new Promise(ok => setTimeout(ok, 1500));
+    }
+    msg = done + "장 저장 완료";
+  } catch (e) {
+    msg = (done ? done + "장 저장 후 " : "") + "실패: " + e.message;
+  }
+  await refreshAccount();
+  if (done && typeof before === "number" && account && typeof account.anlas === "number" && before > account.anlas) msg += " · Anlas " + (before - account.anlas) + " 사용";
+  busy = false; $("go").disabled = false; $("stop").hidden = true; $("status").textContent = msg; updateFree();
+};
+
+// ---------- 갤러리 ----------
+function matches(r) {
+  if (favOnly && !r.fav) return false;
+  const q = $("search").value.trim().toLowerCase();
+  if (!q) return true;
+  const m = r.meta || {};
+  return [r.id, m.prompt, m.negative].concat((m.characters || []).map(c => c.prompt)).join(" ").toLowerCase().includes(q);
+}
+function refreshGrid(keep) {
+  const want = keep ? Math.max(shown, 30) : 30, y = window.scrollY;
+  filtered = [...recs.values()].filter(matches).map(r => r.id).sort().reverse();
+  [...selected].forEach(id => { if (!filtered.includes(id)) selected.delete(id); });
+  shown = 0; $("grid").textContent = ""; more(want);
+  if (keep) window.scrollTo(0, y);
+  drawSelection();
+}
+function more(n) {
+  filtered.slice(shown, shown + (typeof n === "number" ? n : 30)).forEach(id => {
+    const cell = el("div", "cell"), img = el("img"); cell.dataset.id = id; img.src = thumbOf(id); img.loading = "lazy"; cell.appendChild(img);
+    if (recs.get(id).fav) cell.appendChild(el("span", null, "★"));
+    cell.onclick = () => {
+      if (!selecting) { open(id); return; }
+      if (!selected.delete(id)) selected.add(id);
+      drawSelection();
+    };
+    $("grid").appendChild(cell); shown++;
+  });
+  $("more").hidden = shown >= filtered.length;
+  $("empty").hidden = filtered.length > 0;
+  $("empty").textContent = $("search").value.trim() ? "검색 결과가 없어요" : favOnly ? "즐겨찾기한 이미지가 없어요" : "아직 생성한 이미지가 없어요";
+}
+function drawSelection() {
+  [...$("grid").children].forEach(c => c.classList.toggle("sel", selected.has(c.dataset.id)));
+  $("selbar").hidden = !selecting || $("gallery").hidden;
+  $("select").textContent = selecting ? "선택 끝 (" + selected.size + ")" : "☑ 선택";
+  $("selDel").textContent = "삭제";
+}
+function setSelecting(on) { selecting = on; selected.clear(); drawSelection(); }
+$("select").onclick = () => setSelecting(!selecting);
+$("selAll").onclick = () => { const all = selected.size === filtered.length; selected.clear(); if (!all) filtered.forEach(id => selected.add(id)); drawSelection(); };
+$("selFav").onclick = async () => {
+  if (!selected.size) return;
+  const on = [...selected].some(id => !recs.get(id).fav);
+  for (const id of selected) await putRec(Object.assign({}, recs.get(id), { fav: on }));
+  refreshGrid(true); toast(on ? "즐겨찾기에 추가했어요" : "즐겨찾기를 해제했어요");
+};
+$("selExport").onclick = () => {
+  if (!selected.size) { toast("이미지를 선택하세요"); return; }
+  if (selected.size > 20) { toast("한 번에 20장까지 내보낼 수 있어요"); return; }
+  share([...selected].map(fileOf));
+};
+$("selDel").onclick = async function () {
+  if (!selected.size) return;
+  if (this.textContent === "삭제") { this.textContent = selected.size + "장 삭제 확인"; return; }
+  await deleteRecs([...selected]); refreshGrid(true);
+};
+$("more").onclick = () => more();
+window.addEventListener("scroll", () => { if (!$("gallery").hidden && !$("more").hidden && window.innerHeight + window.scrollY > document.body.offsetHeight - 200) more(); });
+$("search").oninput = () => refreshGrid();
+function filter(f) { favOnly = f; $("fAll").className = f ? "" : "on"; $("fFav").className = f ? "on" : ""; refreshGrid(); }
+$("fAll").onclick = () => filter(false);
+$("fFav").onclick = () => filter(true);
+function tab(name) {
+  const g = name === "gallery";
+  $("make").hidden = g; $("gallery").hidden = !g; $("bottom").hidden = g;
+  $("tabMake").className = g ? "" : "on"; $("tabGallery").className = g ? "on" : "";
+  window.scrollTo(0, 0); setSelecting(false);
+  if (g) refreshGrid(); else growAll();
+}
+$("tabMake").onclick = () => tab("make");
+$("tabGallery").onclick = () => tab("gallery");
+
+function share(files) {
+  const data = { files };
+  if (navigator.canShare && navigator.canShare(data)) {
+    navigator.share(data).catch(e => { if (e.name !== "AbortError") toast("내보내기 실패: " + e.message); });
+  } else if (files.length === 1) {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(files[0]); a.download = files[0].name; a.click();
+  } else toast("여러 장 공유를 지원하지 않아요");
+}
+
+// ---------- 이미지 보기 ----------
+// 현재 목록(검색·즐겨찾기 적용)에서 앞뒤 이미지
+function neighbor(dir) {
+  const ids = [...recs.values()].filter(r => r.id === current || matches(r)).map(r => r.id).sort().reverse();
+  return ids[ids.indexOf(current) + dir] || null;
+}
+function showCurrent() {
+  const track = $("track"); track.classList.remove("anim"); track.style.transform = "";
+  [["prevImg", neighbor(-1)], ["full", current], ["nextImg", neighbor(1)]].forEach(([img, id]) => {
+    if (id) $(img).src = urlOf(id); else $(img).removeAttribute("src");
+  });
+  $("vFav").textContent = recs.get(current).fav ? "★ 해제" : "☆ 즐겨찾기";
+  $("vDel").textContent = "삭제";
+}
+function open(id) {
+  if (!recs.has(id)) return;
+  current = id; $("bar").hidden = true; $("sheet").hidden = true; $("hint").hidden = false;
+  $("viewer").hidden = false; document.body.style.overflow = "hidden"; showCurrent();
+}
+function close() { $("viewer").hidden = true; current = null; sliding = false; document.body.style.overflow = ""; }
+$("vBack").onclick = close;
+$("vFav").onclick = async () => {
+  const r = recs.get(current);
+  await putRec(Object.assign({}, r, { fav: !r.fav }));
+  if (current) showCurrent();
+  if (!$("gallery").hidden) refreshGrid(true);
+};
+$("vSave").onclick = () => share([fileOf(current)]);
+$("vI2i").onclick = () => { const id = current; close(); tab("make"); setI2i(id); toast("img2img 원본으로 지정했어요"); };
+$("vInfo").onclick = () => openSheet();
+$("vDel").onclick = async function () {
+  if (this.textContent === "삭제") { this.textContent = "정말 삭제"; return; }
+  const id = current; close(); await deleteRecs([id]); if (!$("gallery").hidden) refreshGrid(true);
+};
+$("full").onclick = () => {
+  if (!$("sheet").hidden) { $("sheet").hidden = true; return; }
+  $("bar").hidden = !$("bar").hidden; $("hint").hidden = true; $("vDel").textContent = "삭제";
+};
+
+const PARTS = [["prompt", "프롬프트"], ["negative", "네거티브"], ["characters", "캐릭터"], ["seed", "시드"], ["settings", "모델·설정"]];
+const picked = { prompt: true, negative: true, characters: true, seed: false, settings: false };
+function apply(keys) {
+  const m = recs.get(current).meta; read();
+  if (keys.prompt) state.prompt = m.prompt;
+  if (keys.negative) state.negative = m.negative;
+  if (keys.characters) state.characters = (m.characters || []).map(c => ({ on: true, prompt: c.prompt, negative: c.negative, x: c.x, y: c.y }));
+  if (keys.seed) state.seed = String(m.seed);
+  if (keys.settings) Object.assign(state, { model: m.model, size: m.width + "x" + m.height, steps: String(m.steps), scale: String(m.scale) });
+  close(); tab("make"); write(); save(); toast("적용했어요");
+}
+function drawSheet() {
+  const s = $("sheet"), m = recs.get(current).meta; s.textContent = "";
+  const grip = el("div", null, "▁▁  아래로 내려 닫기"); grip.id = "grip"; s.appendChild(grip);
+  if (!m) { s.appendChild(el("p", null, "이 이미지에는 저장된 메타데이터가 없어요")); return; }
+  s.appendChild(el("b", null, "다시 사용할 항목"));
+  const picks = el("div"); picks.id = "picks";
+  PARTS.forEach(([key, title]) => {
+    const b = el("button", picked[key] ? "on" : "", title); b.dataset.key = key;
+    b.onclick = () => { picked[key] = !picked[key]; b.className = picked[key] ? "on" : ""; };
+    picks.appendChild(b);
+  });
+  s.appendChild(picks);
+  const go = el("button", "wide on", "선택 항목 적용"); go.id = "apply";
+  go.onclick = () => { if (!PARTS.some(p => picked[p[0]])) { toast("항목을 선택하세요"); return; } apply(picked); };
+  const all = el("button", "wide", "전체 적용 (시드 포함)"); all.id = "applyAll";
+  all.onclick = () => apply({ prompt: 1, negative: 1, characters: 1, seed: 1, settings: 1 });
+  s.append(go, all);
+  function block(title, text) {
+    const h = el("div", "head"), c = el("button", null, "복사"); h.style.marginTop = "12px";
+    h.append(el("b", null, title), c);
+    c.onclick = () => navigator.clipboard.writeText(text).then(() => toast("복사했어요"), () => toast("복사 실패"));
+    s.append(h, el("div", "meta", text || "(없음)"));
+  }
+  block("프롬프트", m.prompt); block("네거티브 프롬프트", m.negative);
+  (m.characters || []).forEach((c, i) => {
+    block("캐릭터 " + (i + 1), c.prompt);
+    if (c.negative) block("캐릭터 " + (i + 1) + " 네거티브", c.negative);
+  });
+  block("시드", String(m.seed));
+  s.appendChild(el("p", "meta", m.model + "\n" + m.width + "×" + m.height + " · 스텝 " + m.steps + " · 가이던스 " + m.scale +
+    (m.strength !== undefined ? "\nimg2img 강도 " + m.strength + " · 노이즈 " + m.noise : "")));
+}
+function openSheet() { drawSheet(); $("sheet").hidden = false; $("sheet").scrollTop = 0; $("bar").hidden = true; $("hint").hidden = true; }
+
+// ---------- 터치: 좌우는 손가락을 따라 이동, 위아래는 정보 창 ----------
+let touch = null, sliding = false, swipedAt = 0;
+$("viewer").addEventListener("touchstart", e => {
+  if (sliding || e.touches.length !== 1) { touch = null; return; }
+  const p = e.touches[0];
+  touch = { x: p.clientX, y: p.clientY, t: Date.now(), axis: null, dx: 0, dy: 0,
+    onImage: $("sheet").hidden && !$("bar").contains(e.target), grip: e.target.id === "grip", top: $("sheet").scrollTop <= 0, outside: !$("sheet").contains(e.target) };
+}, { passive: true });
+$("viewer").addEventListener("touchmove", e => {
+  if (!touch) return;
+  const p = e.touches[0];
+  touch.dx = p.clientX - touch.x; touch.dy = p.clientY - touch.y;
+  if (!touch.axis && Math.max(Math.abs(touch.dx), Math.abs(touch.dy)) > 8) touch.axis = Math.abs(touch.dx) > Math.abs(touch.dy) ? "x" : "y";
+  if (touch.axis === "x" && touch.onImage) {
+    e.preventDefault();
+    const edge = !neighbor(touch.dx < 0 ? 1 : -1);
+    $("track").style.transform = "translateX(" + (edge ? touch.dx / 3 : touch.dx) + "px)";
+  }
+}, { passive: false });
+function slide(dir) {
+  const track = $("track"), target = dir ? neighbor(dir) : null;
+  sliding = true; track.classList.add("anim");
+  track.style.transform = target ? "translateX(" + (-dir * 100) + "%)" : "translateX(0px)";
+  setTimeout(() => {
+    sliding = false;
+    if (!current) return;
+    if (target && recs.has(target)) current = target;
+    showCurrent();
+  }, 260);
+}
+function endTouch(e) {
+  const t = touch; touch = null;
+  if (!t) return;
+  const p = e.changedTouches[0], dx = p.clientX - t.x, dy = p.clientY - t.y;
+  const axis = t.axis || (Math.abs(dx) > Math.abs(dy) ? "x" : "y");
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) swipedAt = Date.now();
+  if (axis === "x") {
+    if (!t.onImage || Math.abs(dx) <= 8) return;
+    const flick = Math.abs(dx) > 40 && Date.now() - t.t < 300;
+    const go = flick || Math.abs(dx) > $("viewer").clientWidth / 4;
+    $("hint").hidden = true;
+    if (go && !neighbor(dx < 0 ? 1 : -1)) toast(dx < 0 ? "마지막 이미지예요" : "첫 번째 이미지예요");
+    slide(go ? (dx < 0 ? 1 : -1) : 0);
+  } else if (Math.abs(dy) >= 60) {
+    if ($("sheet").hidden) { if (dy < 0) openSheet(); }
+    else if (dy > 0 && (t.grip || t.top || t.outside)) $("sheet").hidden = true;
+  }
+}
+$("viewer").addEventListener("touchend", endTouch);
+$("viewer").addEventListener("touchcancel", () => { touch = null; if (current) slide(0); });
+// 스와이프 직후의 클릭은 무시
+$("viewer").addEventListener("click", e => { if (Date.now() - swipedAt < 350 && e.target.id === "full") e.stopPropagation(); }, true);
+
+let toastTimer = null;
+function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 2500); }
+
+// ---------- 가져오기 (Scriptable의 PNG, TXT) ----------
+$("import").onclick = () => $("importFile").click();
+$("importFile").onchange = async function () {
+  const files = [...this.files], texts = {};
+  for (const f of files) if (/\.txt$/i.test(f.name)) texts[f.name.replace(/\.txt$/i, "")] = await f.text();
+  let added = 0, failed = 0, noMeta = 0;
+  for (const f of files.filter(f => /\.png$/i.test(f.name))) {
+    try {
+      let meta = null;
+      try { meta = JSON.parse(texts[f.name.replace(/\.png$/i, "")]); } catch (e) {}
+      const d = new Date(f.lastModified), p = n => String(n).padStart(2, "0");
+      const id = d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "/" + f.name;
+      await addImage(id, f.slice(0, f.size, "image/png"), meta, recs.has(id) && recs.get(id).fav);
+      added++; if (!meta) noMeta++;
+    } catch (e) { failed++; }
+  }
+  this.value = "";
+  toast(added + "장 가져옴" + (noMeta ? " (설정 없음 " + noMeta + ")" : "") + (failed ? " · 실패 " + failed : ""));
+  refreshGrid();
+};
+
+// ---------- 백업 ----------
+// 형식: "NAIBAK1\n" + 헤더 길이(4바이트) + JSON 헤더 + PNG들을 이어 붙임
+const MAGIC = "NAIBAK1\n";
+$("backup").onclick = () => {
+  const list = [...recs.values()];
+  const head = new TextEncoder().encode(JSON.stringify({
+    images: list.map(r => ({ id: r.id, meta: r.meta, fav: r.fav, size: r.png.size })),
+    presets: readJSON(PRESET_KEY, []), settings: read()
+  }));
+  const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  const name = "nai-backup-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + ".naibak";
+  const file = new File([MAGIC, len, head, ...list.map(r => r.png)], name, { type: "application/octet-stream" });
+  const out = $("backupOut"); out.textContent = "";
+  const a = el("a", "filebtn", "백업 파일 저장 (" + list.length + "장, " + (file.size / 1048576).toFixed(1) + "MB)");
+  a.href = URL.createObjectURL(file); a.download = name; a.id = "backupLink";
+  a.onclick = e => { if (navigator.canShare && navigator.canShare({ files: [file] })) { e.preventDefault(); share([file]); } };
+  out.appendChild(a);
+};
+$("restore").onclick = () => $("restoreFile").click();
+$("restoreFile").onchange = async function () {
+  const f = this.files[0]; this.value = "";
+  if (!f) return;
+  try {
+    if (await f.slice(0, 8).text() !== MAGIC) throw new Error("백업 파일이 아니에요");
+    const n = new DataView(await f.slice(8, 12).arrayBuffer()).getUint32(0);
+    const head = JSON.parse(await f.slice(12, 12 + n).text());
+    if (12 + n + head.images.reduce((s, r) => s + r.size, 0) !== f.size) throw new Error("백업 파일이 손상됐어요");
+    let off = 12 + n, added = 0, skipped = 0;
+    for (const r of head.images) {
+      const png = f.slice(off, off + r.size, "image/png"); off += r.size;
+      if (recs.has(r.id)) { skipped++; continue; }
+      // 파일을 선택 목록에서 떼어낼 수 있도록 내용을 복사해서 저장
+      await addImage(r.id, new Blob([await png.arrayBuffer()], { type: "image/png" }), r.meta, r.fav);
+      added++;
+      $("backupOut").textContent = "복원 중 " + (added + skipped) + "/" + head.images.length;
+    }
+    const mine = readJSON(PRESET_KEY, []);
+    (head.presets || []).forEach(p => { if (!mine.some(x => x.name === p.name)) mine.push(p); });
+    local.set(PRESET_KEY, JSON.stringify(mine)); drawPresets();
+    if (head.settings) { state = Object.assign(state, head.settings); write(); save(); }
+    $("backupOut").textContent = "복원 완료: " + added + "장" + (skipped ? " (이미 있음 " + skipped + ")" : "");
+  } catch (e) { $("backupOut").textContent = "복원 실패: " + e.message; }
+};
+
+// ---------- 시작 ----------
+const TOKEN_SAVED = "저장됨 (바꾸려면 새로 입력)";
+$("tokenSave").onclick = () => {
+  const t = $("token").value.trim();
+  if (!t) { toast("토큰을 입력하세요"); return; }
+  try { local.set(TOKEN_KEY, t); $("token").value = ""; $("token").placeholder = TOKEN_SAVED; toast("저장했어요"); refreshAccount(); }
+  catch (e) { toast("저장 실패: " + e.message); }
+};
+(async () => {
+  Object.assign(state, readJSON(SETTINGS_KEY, {}));
+  state.characters = (state.characters || []).slice();
+  if (local.get(TOKEN_KEY)) $("token").placeholder = TOKEN_SAVED;
+  drawPresets(); write();
+  try {
+    (await store("readonly", s => s.getAll())).forEach(r => recs.set(r.id, r));
+    if (recs.size) showLast([...recs.keys()].sort().pop());
+  } catch (e) { toast("저장소를 열지 못했어요: " + e.message); }
+  refreshAccount();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script></body></html>
