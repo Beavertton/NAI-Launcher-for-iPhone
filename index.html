@@ -77,13 +77,28 @@ input[type=range]{width:100%;padding:0;border:0;background:transparent}
 #readMeta{width:100%;margin-bottom:12px}
 .filebtn{display:block;text-align:center;text-decoration:none;color:#fff;background:var(--accent);border-radius:10px;padding:10px;margin-top:8px}
 #toast{width:max-content}
+
+/* 탭은 위, 생성 바는 아래 한 줄 */
+nav{top:0;bottom:auto;height:auto;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;border-top:0;border-bottom:1px solid var(--line)}
+body::before{display:none}
+main{padding:calc(68px + env(safe-area-inset-top)) 12px 100px}
+#bottom{bottom:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+#selbar{bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+#gorow select{width:auto;flex:none;padding:10px 6px}
+#gorow button{min-width:0;white-space:nowrap;padding:12px 8px}
+#gorow #stop{flex:none;margin:0}
+#gorow #go{margin:0}
+#status:empty{display:none}
+#toast{top:calc(64px + env(safe-area-inset-top))}
 </style></head><body>
+<nav><button id="tabMake" class="on">✏️ 생성</button><button id="tabGallery">🖼 갤러리</button></nav>
 <main id="make">
  <div class="card">
   <div class="head"><b id="anlas">Anlas —</b><button id="refresh">새로고침</button></div>
   <div id="meter"><div></div></div>
   <div class="note" id="allowance">토큰을 저장하면 잔액과 V5 무료 한도를 보여줘요</div>
   <div class="note" id="freeinfo"></div>
+  <div class="note" id="status"></div>
  </div>
  <img id="last" hidden>
  <button id="readMeta">📥 외부 이미지에서 프롬프트 불러오기</button><input id="readFile" type="file" accept=".png,image/png" hidden>
@@ -104,7 +119,6 @@ input[type=range]{width:100%;padding:0;border:0;background:transparent}
   <label>모델</label><select id="model">
    <option value="nai-diffusion-4-5-full">V4.5 Full</option><option value="nai-diffusion-4-5-curated">V4.5 Curated</option>
    <option value="nai-diffusion-5-full">V5 Full</option><option value="nai-diffusion-5-curated">V5 Curated</option></select>
-  <label>크기</label><select id="size"><option value="832x1216">세로 832×1216</option><option value="1216x832">가로 1216×832</option><option value="1024x1024">정사각 1024×1024</option></select>
   <div class="row"><div><label>스텝</label><input id="steps" type="number" inputmode="numeric"></div>
   <div><label>가이던스</label><input id="scale" type="number" inputmode="decimal" step="0.1"></div></div>
   <label>시드 (비우면 랜덤, 연속 생성은 1씩 증가)</label><input id="seed" type="number" inputmode="numeric">
@@ -123,11 +137,10 @@ input[type=range]{width:100%;padding:0;border:0;background:transparent}
  <div id="grid"></div><div id="empty" hidden></div><button id="more" class="wide" hidden>더 보기</button>
 </main>
 <div id="selbar" hidden><button id="selAll">모두</button><button id="selFav">★ 즐겨찾기</button><button id="selExport">내보내기</button><button id="selDel">삭제</button></div>
-<div id="bottom"><div id="status"></div><div id="gorow"><select id="count"></select><button id="go">✨ 생성하기</button><button id="stop" hidden>중지</button></div></div>
-<nav><button id="tabMake" class="on">✏️ 생성</button><button id="tabGallery">🖼 갤러리</button></nav>
+<div id="bottom"><div id="gorow"><select id="size" aria-label="이미지 방향"><option value="832x1216">세로</option><option value="1216x832">가로</option><option value="1024x1024">정사각</option></select><select id="count" aria-label="장수"></select><button id="go">✨ 생성하기</button><button id="stop" hidden>중지</button></div></div>
 <div id="viewer" hidden>
  <div id="track"><img id="prevImg" alt=""><img id="full" alt=""><img id="nextImg" alt=""></div>
- <div id="hint">좌우: 이동 · 위: 메타데이터</div>
+ <div id="hint">좌우: 이동 · 위: 정보 · 아래: 닫기</div>
  <div id="bar" hidden><button id="vBack">← 뒤로</button><button id="vFav">☆ 즐겨찾기</button><button id="vSave">⬇ 저장</button><button id="vInfo">ⓘ 정보</button><button id="vI2i">🎨 i2i</button><button id="vDel">삭제</button></div>
  <div id="sheet" hidden></div>
 </div>
@@ -536,12 +549,12 @@ function stamp() {
 }
 function showLast(id) { lastId = id; $("last").src = urlOf(id); $("last").hidden = false; }
 $("last").onclick = () => open(lastId);
-$("stop").onclick = () => { stopping = true; $("stop").textContent = "이번 장 후 중지"; };
+$("stop").onclick = () => { stopping = true; $("stop").textContent = "중지 중"; };
 
 $("go").onclick = async () => {
   if (busy) return;
   let done = 0, total = 1, msg = "";
-  busy = true; stopping = false;
+  busy = true; stopping = false; $("count").hidden = true;
   $("go").disabled = true; $("stop").hidden = false; $("stop").textContent = "중지";
   const before = account && account.anlas;
   try {
@@ -573,7 +586,7 @@ $("go").onclick = async () => {
   }
   await refreshAccount();
   if (done && typeof before === "number" && account && typeof account.anlas === "number" && before > account.anlas) msg += " · Anlas " + (before - account.anlas) + " 사용";
-  busy = false; $("go").disabled = false; $("stop").hidden = true; $("status").textContent = msg; updateFree();
+  busy = false; $("go").disabled = false; $("stop").hidden = true; $("count").hidden = false; $("status").textContent = msg; toast(msg); updateFree();
 };
 
 // ---------- 갤러리 ----------
@@ -676,7 +689,7 @@ function open(id) {
   current = id; $("bar").hidden = true; $("sheet").hidden = true; $("hint").hidden = false;
   $("viewer").hidden = false; document.body.style.overflow = "hidden"; showCurrent();
 }
-function close() { $("sheet").textContent = ""; $("viewer").hidden = true; current = null; sliding = false; document.body.style.overflow = ""; }
+function close() { $("viewer").style.background = ""; $("track").style.transform = ""; $("sheet").textContent = ""; $("viewer").hidden = true; current = null; sliding = false; document.body.style.overflow = ""; }
 $("vBack").onclick = close;
 $("vFav").onclick = async () => {
   const r = recs.get(current);
@@ -767,6 +780,10 @@ $("viewer").addEventListener("touchmove", e => {
     e.preventDefault();
     const edge = !neighbor(touch.dx < 0 ? 1 : -1);
     $("track").style.transform = "translateX(" + (edge ? touch.dx / 3 : touch.dx) + "px)";
+  } else if (touch.axis === "y" && touch.onImage && touch.dy > 0) {
+    e.preventDefault();
+    $("track").style.transform = "translateY(" + touch.dy + "px)";
+    $("viewer").style.background = "rgba(0,0,0," + Math.max(0.3, 1 - touch.dy / 500) + ")";
   }
 }, { passive: false });
 function slide(dir) {
@@ -793,18 +810,22 @@ function endTouch(e) {
     $("hint").hidden = true;
     if (go && !neighbor(dx < 0 ? 1 : -1)) toast(dx < 0 ? "마지막 이미지예요" : "첫 번째 이미지예요");
     slide(go ? (dx < 0 ? 1 : -1) : 0);
-  } else if (Math.abs(dy) >= 60) {
+    return;
+  }
+  if (t.onImage && dy >= 90) { close(); if ($("gallery").hidden) tab("gallery"); return; }
+  if (t.onImage && dy > 0) { slide(0); $("viewer").style.background = ""; return; }
+  if (Math.abs(dy) >= 60) {
     if ($("sheet").hidden) { if (dy < 0) openSheet(); }
     else if (dy > 0 && (t.grip || t.top || t.outside)) $("sheet").hidden = true;
   }
 }
 $("viewer").addEventListener("touchend", endTouch);
-$("viewer").addEventListener("touchcancel", () => { touch = null; if (current) slide(0); });
+$("viewer").addEventListener("touchcancel", () => { touch = null; $("viewer").style.background = ""; if (current) slide(0); });
 // 스와이프 직후의 클릭은 무시
 $("viewer").addEventListener("click", e => { if (Date.now() - swipedAt < 350 && e.target.id === "full") e.stopPropagation(); }, true);
 
 let toastTimer = null;
-function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 2500); }
+function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, msg.includes("실패") ? 8000 : 2500); }
 
 // ---------- 가져오기 (Scriptable의 PNG, TXT) ----------
 $("import").onclick = () => $("importFile").click();
