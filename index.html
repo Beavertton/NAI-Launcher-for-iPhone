@@ -145,11 +145,11 @@ body.nolast #last{display:none}
 .hlwrap{position:relative;background:var(--bg);border-radius:10px}
 .hlwrap textarea{position:relative;z-index:1;background:transparent!important}
 .hl{position:absolute;inset:0;overflow:hidden;pointer-events:none;color:transparent;font:16px/1.4 -apple-system,sans-serif;padding:10px;border:1px solid transparent;white-space:pre-wrap;overflow-wrap:break-word;user-select:none;-webkit-user-select:none}
-@supports (-webkit-touch-callout:none){.hl{padding-left:13px;padding-right:13px}}
-.hl .mopen{box-shadow:-2px 0 0 var(--fg),inset 0 -2px 0 var(--fg)}
-.hl .mclose{box-shadow:2px 0 0 var(--fg),inset 0 -2px 0 var(--fg)}
+/* 두 층의 줄바꿈 규칙을 똑같이 맞춤 */
+.hlwrap textarea,.hl{padding:10px;letter-spacing:normal;word-spacing:normal;white-space:pre-wrap;word-break:normal;overflow-wrap:break-word;line-break:auto;-webkit-line-break:auto}
+.hlwrap textarea.fold{white-space:nowrap}
 textarea.fold+.hl{display:none}
-.key{padding:0 4px;border-radius:4px}.key.up{background:rgba(245,140,20,.45)}.key.down{background:rgba(56,132,255,.45)}.key.neg{background:rgba(236,72,153,.45)}
+.key{padding:0 4px;border-radius:4px}.key.up{background:rgba(239,68,68,.45)}.key.down{background:rgba(96,165,250,.4)}.key.neg{background:rgba(29,78,216,.6)}.key.colon{background:rgba(34,197,94,.55)}
 /* 탭 넘김 */
 #filters button{white-space:nowrap}
 @media (orientation:portrait){
@@ -159,8 +159,7 @@ textarea.fold+.hl{display:none}
 @keyframes fromR{from{transform:translateX(40px);opacity:.3}}
 @keyframes fromL{from{transform:translateX(-40px);opacity:.3}}
 html,body{overflow-x:hidden}
-/* 라이트 테마: 홈 화면 앱의 흰 상태 표시줄 글자가 보이도록 위쪽만 살짝 어둡게 */
-@media (display-mode:standalone){:root[data-theme=light] body::after{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:rgba(0,0,0,.35);z-index:30;pointer-events:none}}
+main{touch-action:pan-y}
 </style></head><body>
 <nav><button id="tabMake" class="on">✏️ 생성</button><button id="tabGallery">🖼 갤러리</button></nav>
 <main id="make">
@@ -191,7 +190,7 @@ html,body{overflow-x:hidden}
   <div class="inline"><input id="presetName" placeholder="새 프리셋 이름"><button id="presetSave">저장</button></div></div>
  <div class="card"><div class="lbl"><span>프롬프트</span><button data-fold="prompt">▲ 접기</button></div><textarea id="prompt" placeholder="1girl, ..."></textarea>
   <div class="lbl"><span>네거티브 프롬프트</span><button data-fold="negative">▲ 접기</button></div><textarea id="negative" class="small"></textarea>
-  <div class="note">색: <span class="key up">강조</span> <span class="key down">약화</span> <span class="key neg">음수</span> · 진한 칸은 {} [] :: 기호</div></div>
+  <div class="note">색: <span class="key up">강조</span> <span class="key down">약화</span> <span class="key neg">음수</span> <span class="key colon">::</span></div></div>
  <div id="chars"></div>
  <button id="addchar">＋ 캐릭터 추가</button>
  <div class="card">
@@ -781,16 +780,20 @@ function filter(f) {
 $("fAll").onclick = () => filter("gen");
 $("fExt").onclick = () => filter("ext");
 $("fFav").onclick = () => filter("fav");
-function tab(name) {
+// 탭마다 보던 위치를 기억. restore가 아니면 맨 위로
+const tabScroll = { make: 0, gallery: 0 };
+function tab(name, restore) {
   const g = name === "gallery";
+  tabScroll[$("gallery").hidden ? "make" : "gallery"] = window.scrollY;
   $("make").hidden = g; $("gallery").hidden = !g; $("bottom").hidden = g;
   $("tabMake").className = g ? "" : "on"; $("tabGallery").className = g ? "on" : "";
-  window.scrollTo(0, 0); setSelecting(false);
+  setSelecting(false);
   if (current) close();
-  if (g) refreshGrid(); else growAll();
+  if (g) refreshGrid(restore); else growAll();
+  window.scrollTo(0, restore ? tabScroll[name] : 0);
 }
-$("tabMake").onclick = () => tab("make");
-$("tabGallery").onclick = () => tab("gallery");
+$("tabMake").onclick = () => tab("make", true);
+$("tabGallery").onclick = () => tab("gallery", true);
 
 function share(files) {
   const data = { files };
@@ -983,7 +986,7 @@ function endTouch(e) {
     slide(go ? (dx < 0 ? 1 : -1) : 0);
     return;
   }
-  if (t.onImage && dy >= 90) { close(); if ($("gallery").hidden) tab("gallery"); return; }
+  if (t.onImage && dy >= 90) { close(); if ($("gallery").hidden) tab("gallery", true); return; }
   if (t.onImage && dy > 0) { slide(0); $("viewer").style.background = ""; return; }
   if (Math.abs(dy) >= 60) {
     if ($("sheet").hidden) { if (dy < 0) openSheet(); }
@@ -1670,8 +1673,10 @@ let tabTouch = null;
 document.addEventListener("touchstart", e => {
   tabTouch = null;
   if (e.touches.length !== 1 || selecting || !$("viewer").hidden && !split() || !$("ext").hidden || !$("editor").hidden) return;
-  // 입력칸, 슬라이더, 하단 바, 사진 보기에서 시작한 동작은 제외
-  if (e.target.closest("input,textarea,select,#viewer,#bottom,#selbar,nav")) return;
+  // 입력 중인 칸, 슬라이더, 하단 바, 사진 보기에서 시작한 동작은 제외
+  if (e.target.closest("select,#viewer,#bottom,#selbar,nav")) return;
+  const field = e.target.closest("input,textarea");
+  if (field && (field === document.activeElement || field.type === "range")) return;
   const p = e.touches[0];
   if (p.clientX < 24 || p.clientX > innerWidth - 24) return;
   tabTouch = { x: p.clientX, y: p.clientY, t: Date.now() };
@@ -1687,7 +1692,7 @@ document.addEventListener("touchend", e => {
 }, { passive: true });
 document.addEventListener("touchcancel", () => { tabTouch = null; });
 function slideTab(name, cls) {
-  tab(name);
+  tab(name, true);
   const m = $(name);
   m.classList.add(cls);
   setTimeout(() => m.classList.remove(cls), 250);
@@ -1703,8 +1708,8 @@ function weightSpans(text) {
   while ((m = re.exec(text))) {
     const s = m[0];
     let mark = "", w;
-    if (m[1] !== undefined) { num = Number(m[1]); mark = "open"; w = weight(); }
-    else if (s === "::") { w = weight(); mark = num === null && !depth ? "" : "close"; num = null; depth = 0; }
+    if (m[1] !== undefined) { num = Number(m[1]); w = weight(); out.push({ s: m[1], w, mark: "num" }, { s: "::", w, mark: "colon" }); continue; }
+    else if (s === "::") { w = weight(); mark = "colon"; num = null; depth = 0; }
     else if (s === "{" || s === "[") { depth += s === "{" ? 1 : -1; mark = "brace"; w = weight(); }
     else if (s === "}" || s === "]") { mark = "brace"; w = weight(); depth += s === "}" ? -1 : 1; }
     else w = weight();
@@ -1724,14 +1729,14 @@ function paint(t) {
   layer.textContent = "";
   weightSpans(t.value).forEach(p => {
     const span = el("span", null, p.s);
-    const neutral = Math.abs(p.w - 1) < 0.001;
-    if (!neutral || p.mark) {
-      const rgb = p.w < 0 ? "236,72,153" : p.w > 1.001 ? "245,140,20" : p.w < 0.999 ? "56,132,255" : "140,140,150";
-      const alpha = Math.min(0.55, 0.2 + Math.abs(p.w - 1) * 0.5) + (p.mark ? 0.2 : 0);
-      span.style.backgroundColor = "rgba(" + rgb + "," + alpha.toFixed(2) + ")";
+    let color = "";
+    if (p.mark === "colon") color = "rgba(34,197,94,.55)";
+    else if (p.w < 0) color = "rgba(29,78,216," + (p.mark ? ".7" : ".55") + ")";
+    else if (Math.abs(p.w - 1) >= 0.001) {
+      const alpha = Math.min(0.5, 0.2 + Math.abs(p.w - 1) * 0.5) + (p.mark ? 0.15 : 0);
+      color = "rgba(" + (p.w > 1 ? "239,68,68" : "96,165,250") + "," + alpha.toFixed(2) + ")";
     }
-    if (p.mark === "open") span.className = "mopen";
-    if (p.mark === "close") span.className = "mclose";
+    span.style.backgroundColor = color;
     layer.appendChild(span);
   });
 }
